@@ -44,6 +44,8 @@ See [docs/README.md](docs/README.md) for the documentation index.
 
 Build, test, and startup commands are TBD until the team records the relevant architecture decisions. Do not invent or publish commands before they are verified.
 
+CI workflow scaffolding is already in place for pull requests to `preview` and `main`. Configure actual CI commands in `.github/ci/commands.env` (see `.github/ci/README.md`).
+
 ## Contribution workflow
 
 The requirements prescribe short-lived branches into `preview`, followed by weekly release pull requests from `preview` to `main`. Detailed branch rules, review requirements, and release responsibilities will be confirmed in the Team Charter before implementation begins.
