@@ -1,7 +1,7 @@
 # Infinite Loop Team Charter
 
 - **Status:** Draft for team review
-- **Last updated:** 2026-11-27
+- **Last updated:** 2026-12-01
 - **Approval:** Not yet approved
 - **Work item:** [GitHub issue #2](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/2)
 
@@ -13,7 +13,7 @@ This draft records the proposed charter. `TBD` entries need confirmation, and th
 |---|---|---|---|---|
 | Carlos Natera | `naterac83` | FE Core | FE Advanced | About 8 hours/week, GMT; working windows TBD |
 | Didier Gbenou | `didiergbenou-ms` | OPS Core | OPS Advanced | TBD |
-| Petar Ivanov | `petarivanov-msft` | BE Core | BE Advanced | About 8 hours/week, London time; working windows TBD |
+| Petar Ivanov | `petarivanov-msft` | BE Core | BE Advanced | About 8 hours/week, London time; usually at the end of the working day, flexible around work commitments |
 | George Neagoe | `geneagoedev` | DB Core | DB Advanced | TBD |
 
 Each owner is the primary author for their packages. Once approved, mirror the assignments in `CODEOWNERS` through [repository governance issue #4](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/4). During backlog planning, pick one UI-to-API-to-database slice per member, link it to a GitHub issue, and coordinate with the relevant track owners.
@@ -69,16 +69,16 @@ Both require passing CI and linked work items. Aim for a first review or an esti
 
 ## Release-captain rotation
 
-Target Thursday releases every week from Week 2. Repeat this four-week rotation:
+Target Thursday releases every week from capstone Week 2. The rota starts the week of 30 November 2026 and repeats in this order every four weeks through the final release:
 
-| Week | Captain |
-|---|---|
-| 2 | Carlos Natera |
-| 3 | Petar Ivanov |
-| 4 | Didier Gbenou |
-| 5 | George Neagoe |
+| Week beginning | Thursday release slot | Captain |
+|---|---|---|
+| 2026-11-30 | 2026-12-03 | Carlos Natera |
+| 2026-12-07 | 2026-12-10 | Petar Ivanov |
+| 2026-12-14 | 2026-12-17 | Didier Gbenou |
+| 2026-12-21 | 2026-12-24 | George Neagoe |
 
-The captain coordinates the release PR, Preview verification, tagging, release notes, and Release smoke-test follow-up. Coordinate coverage in Teams and record any agreed swaps in the weekly notes.
+The captain coordinates the release PR, Preview verification, tagging, release notes, and Release smoke-test follow-up. Confirm the captain and two available non-author reviewers in Teams ahead of each release. Record agreed coverage and swaps in the weekly notes without publishing personal leave details.
 
 ## Definition of Done
 
@@ -95,8 +95,8 @@ Use the [capstone Definition of Done](../capstone-spec/14-process-git-planning.m
 ## Missing information and approval steps
 
 - **Didier and George:** Add a review comment or suggest edits to your rows with your approximate weekly hours, usual working windows and time zone, one or two strengths for your track, and one capstone learning goal. Share scheduling conflicts that affect coverage in Teams without including personal details in the charter.
-- **Carlos and Petar:** Confirm your usual working windows.
-- **All members:** Agree where each [AI Engineering Journal](../templates/ai-journal-entry.md) will live, and check release-captain coverage against the team calendar.
+- **Carlos:** Confirm your usual working windows.
+- **All members:** Agree where each [AI Engineering Journal](../templates/ai-journal-entry.md) will live. Confirm backup captains for 24 and 31 December 2026 and two non-author reviewers for each holiday release slot (24 and 31 December 2026 and 7 January 2027).
 - Check in the first dated meeting notes and link them, the charter PR, and all four dated sign-offs in issue #2. Requesting review does not itself approve the charter.
 
 ## Approval record
