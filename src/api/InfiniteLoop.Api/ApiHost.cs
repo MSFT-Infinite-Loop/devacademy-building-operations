@@ -18,6 +18,7 @@ public static class ApiHost
 
         builder.Services.AddApiHealth();
         builder.Services.AddApiErrorHandling();
+        builder.Services.AddApiOpenApi();
         builder.Services.AddSingleton<IApiModule, SystemModule>();
 
         return builder;
@@ -26,6 +27,7 @@ public static class ApiHost
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
         app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseMiddleware<NoStoreMiddleware>();
         app.UseApiErrorHandling();
         return app;
     }
@@ -33,8 +35,10 @@ public static class ApiHost
     public static WebApplication MapApi(this WebApplication app)
     {
         app.MapApiHealth();
+        app.MapApiOpenApi();
 
         var v1 = app.MapGroup("/api/v1");
+        v1.ProducesProblem(StatusCodes.Status500InternalServerError);
         foreach (var module in app.Services.GetServices<IApiModule>())
         {
             module.MapEndpoints(v1);

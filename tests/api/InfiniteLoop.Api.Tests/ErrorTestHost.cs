@@ -23,6 +23,7 @@ public sealed class ErrorTestModule : IApiModule
         group.MapGet("/unauthorized", () => Results.Unauthorized());
         group.MapGet("/forbidden", () => Results.StatusCode(StatusCodes.Status403Forbidden));
         group.MapPost("/validate", (ValidatedBody body) => TypedResults.Ok(body));
+        group.MapGet("/cacheable", () => Results.Ok("cacheable")).AllowCaching();
     }
 }
 
