@@ -4,7 +4,9 @@ This repository includes a CI skeleton workflow for pull requests to `preview` a
 
 - Backend build and tests
 - Frontend build and tests
-- Migration validation (against an ephemeral PostgreSQL service)
+- API style contract checks
+- Migration validation (against ephemeral PostgreSQL + Valkey services)
+- One-command stack smoke checks (source and published images)
 - Container build
 
 The workflow fails intentionally until commands are configured in `.github/ci/commands.env`.
@@ -26,7 +28,10 @@ Example placeholders (adjust to your actual project paths/scripts):
 ```bash
 BACKEND_CI_COMMAND="dotnet restore && dotnet build --no-restore && dotnet test --no-build"
 FRONTEND_CI_COMMAND="npm ci --prefix src/web && npm run --prefix src/web lint && npm run --prefix src/web test && npm run --prefix src/web build"
+API_STYLE_CONTRACT_COMMAND="dotnet test tests/ApiStyle.ContractTests"
 MIGRATION_VALIDATION_COMMAND="dotnet test tests/Database.Migrations.Tests"
+STACK_SOURCE_SMOKE_COMMAND="docker compose up -d --build && ./ops/scripts/smoke-source.sh && docker compose down -v"
+STACK_PUBLISHED_IMAGES_SMOKE_COMMAND="docker compose -f infra/compose.images.yml up -d && ./ops/scripts/smoke-images.sh && docker compose -f infra/compose.images.yml down -v"
 CONTAINER_BUILD_COMMAND="docker build -f src/api/Dockerfile . && docker build -f src/web/Dockerfile ."
 ```
 
@@ -40,6 +45,9 @@ The migration-validation job exposes:
 - `DB_NAME=app`
 - `DB_USER=app`
 - `DB_PASSWORD=app`
+- `VALKEY_HOST=localhost`
+- `VALKEY_PORT=6379`
+- `VALKEY_URL=redis://localhost:6379`
 
 Use these values in your migration validation command.
 
@@ -49,5 +57,7 @@ After first successful runs, add these jobs as required status checks on both `p
 
 - `Backend build and tests`
 - `Frontend build and tests`
+- `API style contract checks`
 - `Migration validation`
+- `One-command stack smoke`
 - `Container build`

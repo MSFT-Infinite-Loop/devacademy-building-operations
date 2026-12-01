@@ -68,6 +68,30 @@ jobs:
           fi
           bash -lc "${FRONTEND_CI_COMMAND}"
 
+  api-style-contract-checks:
+    name: API style contract checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load API style command
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/ci/commands.env
+          echo "API_STYLE_CONTRACT_COMMAND=${API_STYLE_CONTRACT_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Run API style checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${API_STYLE_CONTRACT_COMMAND}" = "__SET_ME__" ]; then
+            echo "::error title=API style contract command not configured::.github/ci/commands.env -> API_STYLE_CONTRACT_COMMAND is still __SET_ME__. See .github/ci/README.md."
+            exit 1
+          fi
+          bash -lc "${API_STYLE_CONTRACT_COMMAND}"
+
   migration-validation:
     name: Migration validation
     runs-on: ubuntu-latest
@@ -82,6 +106,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U app -d app"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      valkey:
+        image: valkey/valkey:8.1-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "sh -c 'exec 3<>/dev/tcp/127.0.0.1/6379'"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -105,6 +138,9 @@ jobs:
           DB_USER: app
           DB_PASSWORD: app
           DATABASE_URL: postgresql://app:app@localhost:5432/app
+          VALKEY_HOST: localhost
+          VALKEY_PORT: "6379"
+          VALKEY_URL: redis://localhost:6379
         run: |
           set -euo pipefail
           if [ "${MIGRATION_VALIDATION_COMMAND}" = "__SET_ME__" ]; then
@@ -112,6 +148,41 @@ jobs:
             exit 1
           fi
           bash -lc "${MIGRATION_VALIDATION_COMMAND}"
+
+  one-command-stack-smoke:
+    name: One-command stack smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load stack smoke commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/ci/commands.env
+          echo "STACK_SOURCE_SMOKE_COMMAND=${STACK_SOURCE_SMOKE_COMMAND}" >> "$GITHUB_ENV"
+          echo "STACK_PUBLISHED_IMAGES_SMOKE_COMMAND=${STACK_PUBLISHED_IMAGES_SMOKE_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Run source stack smoke command
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${STACK_SOURCE_SMOKE_COMMAND}" = "__SET_ME__" ]; then
+            echo "::error title=Source stack smoke command not configured::.github/ci/commands.env -> STACK_SOURCE_SMOKE_COMMAND is still __SET_ME__. See .github/ci/README.md."
+            exit 1
+          fi
+          bash -lc "${STACK_SOURCE_SMOKE_COMMAND}"
+
+      - name: Run published-images stack smoke command
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${STACK_PUBLISHED_IMAGES_SMOKE_COMMAND}" = "__SET_ME__" ]; then
+            echo "::error title=Published images stack smoke command not configured::.github/ci/commands.env -> STACK_PUBLISHED_IMAGES_SMOKE_COMMAND is still __SET_ME__. See .github/ci/README.md."
+            exit 1
+          fi
+          bash -lc "${STACK_PUBLISHED_IMAGES_SMOKE_COMMAND}"
 
   container-build:
     name: Container build
