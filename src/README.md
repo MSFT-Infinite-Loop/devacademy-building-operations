@@ -1,3 +1,4 @@
 # Product source
 
-The product source layout is TBD pending the frontend, API, database, and hosting ADRs. Do not scaffold application projects before the team approves the relevant decisions.
+- [`api/`](api/README.md): ASP.NET Core backend on .NET 10 (Minimal APIs under `/api/v1`).
+- The frontend, data access, and hosting layout are TBD pending their ADRs. Do not scaffold them before the team approves the relevant decisions.
