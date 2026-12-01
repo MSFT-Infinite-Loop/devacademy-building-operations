@@ -2,13 +2,13 @@
 
 - **Product:** Infinite Loop Building Operations Platform
 - **Status:** Draft for team review; not approved.
-- **Last updated:** 2026-11-27
+- **Last updated:** 2026-12-01
 - **Work item:** [#3 - Approve the project plan](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/3) (PRC-05)
 - **Official Week 1:** Started 2 November 2026. **Actual team start:** 23 November 2026 (official Week 4).
 - **Release day:** Thursday. **Targets:** `v0.1.0` on 10 December 2026 and `v1.0.0` on 21 January 2027, both conditional on passing release checks.
 - **Submission:** End of official Week 12 (18-24 January 2027 if weeks run consecutively). Aim to submit by 22 January; the exact cutoff time and time zone still need confirmation. No break, waiver, or extension is assumed.
 
-The [working specification](../capstone-spec/README.md) guides this plan; the official DevAcademy requirements take precedence. This draft reflects the 27 November [Team Charter proposal (PR #30)](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/30), tracked in [#2](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/2). It does not record approval of the Charter, plan, or any architecture choice.
+The [working specification](../capstone-spec/README.md) guides this plan; the official DevAcademy requirements take precedence. This draft follows the [Team Charter proposal (PR #30)](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/30), tracked in [#2](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/2). It does not record approval of the Charter, plan, or any architecture choice.
 
 ## Status on 27 November
 
@@ -31,7 +31,7 @@ Deliver M1-M7, both signature scenarios as automated end-to-end tests on Release
 | Data | George Neagoe | Data model, migrations, synthetic seed, integrity constraints, reporting, historical queries, performance and restore evidence. Depends on API use cases and CI migration checks. |
 | DevOps | Didier Gbenou | Branch policies, CI, containers, image publishing, scans, hosted environments, release and rollback automation, monitoring, and runbook. Depends on runnable artifacts and documented health and migration behavior. |
 
-These are package assignments, not assignments to lead a cross-track milestone, risk, or escalation. Record the approved assignments in the [Team Charter](charter.md) and `CODEOWNERS`. Frontend and Backend have reported weekly capacity in the Charter proposal; Data and DevOps capacity and everyone's working windows still need confirmation. Confirm release and technical coverage in Teams without publishing personal scheduling details.
+These are package assignments, not assignments to lead a cross-track milestone, risk, or escalation. Record the approved assignments in the [Team Charter](charter.md) and `CODEOWNERS`. Frontend and Backend have reported weekly capacity, and Petar has confirmed his usual working window. Carlos's usual working window and Data and DevOps availability are still open. Confirm release and technical coverage in Teams without publishing personal scheduling details.
 
 ## Open pull requests into `preview`
 
@@ -52,22 +52,22 @@ This is the review snapshot for 27 November, not the accepted stack. Record acce
 
 ## Official calendar and milestones
 
-The actual start does not restart the course clock. Captains below follow the Charter draft rotation; swaps, reviewers, and cross-track milestone leads are **TBD** unless confirmed in weekly notes. For a missed slot, record what happened and why. Do not backdate tags or skip required approvals.
+The actual start does not restart the course clock. The Charter's four-week captain rotation starts on 30 November (official Week 5) and repeats through the final release. Swaps, reviewers, and cross-track milestone leads are **TBD** unless confirmed in weekly notes. For a missed slot, record what happened and why. Do not backdate tags or skip required approvals.
 
 | Official week | Thursday slot / draft captain | Milestone or outcome |
 |---|---|---|
 | 1: 2-8 Nov | No release due | Original inception window passed; Charter, plan, backlog, and governance are still in progress. |
-| 2: 9-15 Nov | 12 Nov / Carlos | Original `v0.1.0` milestone missed before the actual start. |
-| 3: 16-22 Nov | 19 Nov / Petar | Weekly release slot missed before the actual start. |
-| 4: 23-29 Nov | 26 Nov / Didier | Team started. Requirements pack merged into `preview` and ADRs opened for review; no release PR. |
-| 5: 30 Nov-6 Dec | 3 Dec / George; cover TBD | Check whether 10 Dec remains viable: approve the initial ADRs and skeleton spec, review data model v0, and verify branch protections and initial CI. Start the slice only once its prerequisites are met. |
-| 6: 7-13 Dec | 10 Dec / Carlos | Target `v0.1.0`: seeded sign-in, one working UI-to-API-to-DB flow, one-command startup, published images and smoke evidence. |
-| 7: 14-20 Dec | 17 Dec / Petar | Integrate identity, map and occupancy foundations and a thin maintenance path. Prove exact-money rounding in domain tests, target hosted Preview, and agree handoffs and holiday coverage. |
-| 8: 21-27 Dec | 24 Dec / Didier | Extend maintenance, announcements and audit as capacity allows. Review coverage TBD. |
-| 9: 28 Dec-3 Jan | 31 Dec / George; cover TBD | Extend billing, overdue jobs, notification reliability and reporting as capacity allows. Review coverage TBD. |
-| 10: 4-10 Jan | 7 Jan / Carlos; cover TBD | Integrate the remaining Core paths and Advanced work, run both scenarios on Preview, and rehearse deployment to Release. Review coverage TBD. |
-| 11: 11-17 Jan | 14 Jan / Petar | Target a release candidate with automated Scenarios A and B on Release, a restore drill, Advanced evidence, and a full acceptance review. |
-| 12: 18-24 Jan | 21 Jan / Didier | Target `v1.0.0` on `main`, verify the deployed build and evidence, and submit by the official deadline. Coverage and exact cutoff still need confirmation. |
+| 2: 9-15 Nov | 12 Nov | Original `v0.1.0` milestone missed before the actual start. |
+| 3: 16-22 Nov | 19 Nov | Weekly release slot missed before the actual start. |
+| 4: 23-29 Nov | 26 Nov | Team started. Requirements pack merged into `preview` and ADRs opened for review; no release PR. |
+| 5: 30 Nov-6 Dec | 3 Dec / Carlos | Check whether 10 Dec remains viable: approve the initial ADRs and skeleton spec, review data model v0, and verify branch protections and initial CI. Start the slice only once its prerequisites are met. |
+| 6: 7-13 Dec | 10 Dec / Petar | Target `v0.1.0`: seeded sign-in, one working UI-to-API-to-DB flow, one-command startup, published images and smoke evidence. |
+| 7: 14-20 Dec | 17 Dec / Didier | Integrate identity, map and occupancy foundations and a thin maintenance path. Prove exact-money rounding in domain tests, target hosted Preview, and agree handoffs and holiday coverage. |
+| 8: 21-27 Dec | 24 Dec / George; backup captain TBD | Extend maintenance, announcements and audit as capacity allows. Two non-author reviewers TBD. |
+| 9: 28 Dec-3 Jan | 31 Dec / Carlos; backup captain TBD | Extend billing, overdue jobs, notification reliability and reporting as capacity allows. Two non-author reviewers TBD. |
+| 10: 4-10 Jan | 7 Jan / Petar | Integrate the remaining Core paths and Advanced work, run both scenarios on Preview, and rehearse deployment to Release. Two non-author reviewers TBD. |
+| 11: 11-17 Jan | 14 Jan / Didier | Target a release candidate with automated Scenarios A and B on Release, a restore drill, Advanced evidence, and a full acceptance review. |
+| 12: 18-24 Jan | 21 Jan / George | Target `v1.0.0` on `main`, verify the deployed build and evidence, and submit by the official deadline. Coverage and exact cutoff still need confirmation. |
 
 ## Build order and release checks
 
@@ -87,7 +87,7 @@ The checkpoints are proposed review dates, not promises. The team must confirm n
 | Public content/history may expose secrets, private information, or material without redistribution approval ([#17](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/17)) | TBD | Review now, verify scanner/push-protection settings, and retain a full-history scan result and redacted evidence. Rotate any exposed secret immediately. Keep the official source document external and obtain a public-safe written visibility-approval reference in #4; do not claim these checks are already complete. |
 | Missed November release slots; official calendar details and jury access | TBD | At the 3 Dec checkpoint, agree what guidance to request on missed slots, official breaks and the exact submission cutoff. Verify access and communication evidence separately in [#11](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/11). No program response or waiver is recorded. |
 | First release blocked on foundational decisions, spec, CI or security evidence | TBD | Review on 3 Dec. Record recovery actions and revisit the 10 Dec target if any dependency cannot land in time. Keep actual full-history scan evidence in [#17](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/17). |
-| Captain coverage on 3 Dec and holiday/final release review coverage | TBD | Confirm the 3 Dec captain before the slot; by 17 Dec agree technical backups, captain swaps and two eligible non-author reviewers for the 24 Dec, 31 Dec and 7 Jan slots. Verify 21 Jan coverage before final promotion. Escalate gaps; do not assume a swap or waive review. |
+| Holiday and final release coverage | TBD | By 17 Dec, confirm technical backups, backup captains for 24 and 31 Dec, and two eligible non-author reviewers for each holiday slot (24 Dec, 31 Dec, and 7 Jan). Verify 21 Jan coverage before final promotion. Record agreed coverage in the weekly notes. Escalate gaps; do not assume a swap or waive review. |
 | Compressed schedule and unconfirmed FE/DB handoffs | TBD | Check capacity at the 3 Dec checkpoint and record backups by the 17 Dec handoff. Escalate if either signature scenario, Advanced scope, or individual evidence becomes infeasible. |
 | Hosted environments may be late or inaccessible to the jury | TBD | Review hosting on 3 Dec, target hosted Preview by 17 Dec, and prove Release deployment, rollback, access and smoke by the 14 Jan candidate. Escalate if either date slips. |
 
@@ -105,3 +105,4 @@ The checkpoints are proposed review dates, not promises. The team must confirm n
 | 2026-11-24 | Standalone draft set out the official calendar, actual start, package assignments, build order and release targets | Draft |
 | 2026-11-27 | Reconciled the Charter draft and open PR evidence, marked the missed Week 4 release and unresolved owners, and added the 3 Dec checkpoint | Pending team review |
 | 2026-11-27 | Recorded private-to-public visibility to unlock GitHub Free governance, updated the branch-policy snapshot, and added enforcement and public-content follow-ups; action owners remain TBD | Visibility exception approved at the 20 Nov meeting as reported by Carlos; written reference pending; plan remains draft |
+| 2026-12-01 | Aligned captains with the Charter rotation starting 30 Nov and identified holiday coverage gaps; release targets are unchanged | Captain order confirmed by Carlos; coverage and plan approval pending |
