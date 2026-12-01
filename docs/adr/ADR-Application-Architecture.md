@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-11-23
 - **Author(s):** Carlos Natera
-- **Requirement IDs:** `ARC-01` to `ARC-04`, `ARC-06`, `M1-02`, `M1-03`, `M1-05`, `M2-02`, `M3-01`, `M3-05`, `M7-01` to `M7-05`, `BE-C06`, `BE-A03`, `DB-A01`
+- **Requirement IDs:** `ARC-01` to `ARC-04`, `ARC-06`, `M1-02`, `M1-03`, `M1-04`, `M1-05`, `M2-02`, `M3-01`, `M3-05`, `M6-05`, `M7-01` to `M7-05`, `BE-C06`, `BE-A03`, `DB-A01`
 - **Supersedes:** None
 - **Superseded by:** None
 
@@ -37,25 +37,40 @@ Use seven logical modules mapped one-to-one to M1-M7. These are ownership bounda
 
 | Module | Owns |
 |---|---|
-| **M1 - Identity and Access** | Person records, accounts, and role grants as distinct concepts. A person need not have an account. |
+| **M1 - Identity and Access** | Person records, accounts, and role grants as distinct concepts. A person need not have an account. Accounts are deactivated, never hard-deleted, so their history is preserved. |
 | **M2 - Buildings and Map** | Buildings, floors, units, layouts, and manager-set availability. M2 owns the rules that combine those with M3 occupancy and M4 work-order facts into map status. There is no separately editable map status. |
-| **M3 - Occupancy** | Ownership, leases, household membership, and occupancy and lease history. Person-management workflows use M1 rather than maintaining a second person record. |
+| **M3 - Occupancy** | Ownership, leases, household membership, occupancy history, and point-in-time lease versions. Person-management workflows use M1 rather than maintaining a second person record. |
 | **M4 - Maintenance** | Work orders, assignments, transitions, SLA rules, and work-order history. |
-| **M5 - Billing** | Meters, readings, tariffs, billing runs, statements, and simulated payments. Billing also owns historical tariff and statement versions. |
+| **M5 - Billing** | Meters, readings, tariffs, billing runs, statements, simulated payments, and point-in-time tariff and statement versions. |
 | **M6 - Communications** | Announcements and the durable notification inbox. |
-| **M7 - Audit and Reporting** | The append-only record of business actions, dashboards, and exports. Audit is distinct from historical record versions owned by M3 and M5. Reporting may consume authorized audit summaries; audit capture and inspection do not depend on reporting. |
+| **M7 - Audit and Reporting** | The append-only record of business actions, dashboards, and exports. Reporting may consume authorized audit summaries; audit capture and inspection do not depend on reporting. |
 
-**Use explicit contracts and avoid circular dependencies.** M3 can look up a unit through M2's contract. For the floor map, a backend use case can gather facts from M2, M3, and M4 and use M2's status rules without introducing a reverse dependency from M2 to M3. Modules do not reach into one another's internal code or storage.
+**Keep record history distinct from audit.** M3 and M5 own the point-in-time versions of their business records (`DB-A01`), even if the database captures those versions. M7's audit trail records who did what, when, and with what outcome (`M7-01`); it is not the source for those versions.
 
-**Enforce access at the API boundary.** M1 supplies the account and scoped role grants; M3 supplies a resident's relationship to a unit through ownership, a lease, or household membership. The API checks both through module contracts. A Resident role grant alone does not establish that relationship, and M1 does not need to depend on M3. The [Authentication and Authorization proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/23) covers how the API implements those checks.
+**Use explicit contracts and avoid circular dependencies.** The table shows the allowed calls for the workflows described here. Modules do not reach into one another's internal code or storage.
 
-**Let the module that owns the primary business action lead the workflow.** If it needs another module's result to finish, use that module's contract. If a separate action can happen afterward, the originating workflow need not wait for it. For the 4B leak, M4 leads the work-order action. Shared mechanics commit the work order, required history, audit record, and outbox entry together. After commit, M6 creates the manager's inbox notification, and delivery can be retried without creating duplicates. Use a separate coordinator when there is no clear workflow owner or when a direct call would create a cycle, not merely because the workflow involves audit or notifications.
+| Caller | Module contracts | Purpose |
+|---|---|---|
+| M3 - Occupancy | M1 person management | Use the authoritative person record. |
+| M3 - Occupancy | M2 unit lookup | Resolve a unit for occupancy workflows. |
+| Floor-map use case (application layer) | M2 layout, availability, and map-status rules; M3 occupancy facts; M4 work-order facts | Gather the facts and apply M2's rules without making M2 call M3 or M4. |
+| Authorization handlers (application layer) | M1 account and scoped role grants; M2 unit and building scope; M3 resident relationships through ownership, leases, or household membership | Check access to the requested resource. |
+
+**Enforce access at the API boundary.** The API invokes shared application-layer authorization handlers outside M1. They use the contracts above as needed to check the role, scope, and relationship to the requested resource. A Resident role grant alone does not establish that relationship, and M1 does not need to depend on M2 or M3. The [Authentication and Authorization proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/23) covers how the API implements these checks.
+
+**Let the module that owns the primary business action lead the workflow.** If it needs another module's result to finish, use that module's contract. If a separate action can happen afterward, the originating workflow need not wait for it. For the 4B leak, M4 leads the work-order action. Shared mechanics commit the work order, required history, audit record, and outbox entry together. After commit, M6 creates the manager's inbox notification, and delivery can be retried without creating duplicates (`M6-05`). Use a separate coordinator when there is no clear workflow owner or when a direct call would create a cycle, not merely because the workflow involves audit or notifications.
+
+Scheduled jobs follow the same rule: the module that owns the outcome owns the job logic, while scheduling, job leases, and outbox dispatch are shared infrastructure (see the [Jobs, Outbox and Real-Time Push proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28)).
 
 ## Consequences
 
 - **Positive:** Each rule has a clear home, and workflows reuse audit and outbox mechanics without sharing a central business handler.
 - **Negative:** Cross-module work needs explicit contracts and dependency discipline. M3 relies on M1 for person operations, even for people who never sign in.
-- **Follow-up actions:** Agree how the Backend and Database ADRs will enforce the boundaries and atomic writes. Align ownership of historical records with the database model without prescribing where the tables live. Document the required C4, deployment, and data-model views and the Scenario A sequence separately.
+- **Follow-up actions:**
+  - Agree how the backend and database ADRs will enforce the boundaries and atomic writes.
+  - Confirm logical record-history ownership with the [database ADR author](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/29#discussion_r4743119041), without prescribing where the tables live.
+  - Once the module layout exists, add a CI architecture test for the allowed calls and dependency cycles. Check any new test tooling against `ARC-10` before adopting it.
+  - For `ARC-06`, track the C4 views, deployment view, and Scenario A sequence in [issue #33](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/33) and the data model in [issue #7](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/7).
 
 ## Evidence and verification
 
@@ -64,4 +79,4 @@ Use seven logical modules mapped one-to-one to M1-M7. These are ownership bounda
 
 ## AI assistance
 
-GitHub Copilot helped compare alternatives and draft this record. The rationale and requirements mapping still need independent team review before acceptance.
+GitHub Copilot helped compare alternatives, draft this record, and incorporate [PR #27 review feedback](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/27). The changes were checked against the working specification and the linked ADR proposals. The rationale and requirements mapping still need independent team review before acceptance.
