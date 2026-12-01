@@ -25,7 +25,7 @@ Do not treat a provisional or open entry as approved.
 | D-04 | Repository and board host | Decided | Private GitHub organization `MSFT-Infinite-Loop`, organization repository, and organization Project | GitHub issue #4 |
 | D-05 | Product name and branding | Provisional | `Infinite Loop Building Operations Platform` | Confirm in the Team Charter |
 | D-06 | Frontend framework | Open | Next.js 16+ or TanStack Start 1.x | Frontend ADR |
-| D-07 | API style | Open | Controllers or Minimal APIs | API-style ADR |
+| D-07 | API style | Decided | Minimal APIs with one endpoint group per module, versioned by URL segment under `/api/v1`; ProblemDetails errors | [ADR-API-Style](../adr/ADR-API-Style.md), pull request #20 |
 | D-08 | Database engine and model | Open | TBD from the allowed set | Database ADR |
 | D-09 | Identity and authentication | Open | TBD from the allowed set | Authentication ADR |
 | D-10 | Caching approach | Open | TBD | Caching ADR |

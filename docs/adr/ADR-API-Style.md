@@ -1,6 +1,6 @@
 # ADR-00N: API style and conventions for the backend
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Author(s):** Petar Ivanov
 - **Requirement IDs:** ARC-07, BE-C01, BE-C02, BE-C03, BE-C05, BE-A01, BE-A03, BE-A06, ARC-01, ARC-03, ARC-08, ARC-10, AI-06, SEC-04, SEC-11
@@ -57,7 +57,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
 
 ## Decision
 
-**Proposed decision (pending team approval):** Option 1.
+**Decision (accepted through the approving reviews of Carlos Natera and Didier Gbenou on pull request #20, merged on 2026-11-27):** Option 1.
 
 1. **Style:** Minimal APIs with one `MapGroup` per module (the seven modules M1 to M7 of the application architecture draft, once accepted), versioned by URL segment (`/api/v1/...`) using route groups only. No API-versioning package is proposed, which avoids an extra dependency.
 2. **Errors:**
@@ -74,7 +74,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
    - The interactive UI (Scalar or Swagger UI, one of them) is mapped only in the Development environment, never in Release.
 5. **Creation:** `TypedResults.Created(location, body)`.
 6. **Concurrency contract (BE-A01):** responses for work orders, leases and statements carry an `ETag` derived from the database concurrency token; updates require `If-Match`. A stale write returns `412 Precondition Failed`, and a missing `If-Match` returns `428 Precondition Required`. Every such conflict is returned as ProblemDetails. The token mechanism depends on the database ADR (for PostgreSQL the candidates are the `xmin` system column or an explicit version column). The contract is described in the OpenAPI document and covered by stale-write tests.
-7. **Idempotency (BE-A03):** payment endpoints accept an `Idempotency-Key` header. A repeated key with the same request returns the original result without a second effect. The same key with a different request (for example a different payment amount) is rejected with `422`, not answered with the earlier confirmation, and a repeat that arrives while the first request is still being processed gets `409`. The key store and its rules are defined in the jobs, outbox and real-time ADR.
+7. **Idempotency (BE-A03):** payment endpoints accept an `Idempotency-Key` header. A repeated key with the same request returns the original result without a second effect. The same key with a different request (for example a different payment amount) is rejected with `422`, not answered with the earlier confirmation, and a repeat that arrives while the first request is still being processed gets `409`. The key store and its rules are defined in the jobs, outbox and real-time ADR ([#28](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28), proposed and still open): a store keyed `(userId, endpoint, key)` that holds a hash of the request, the stored response and an expiry, written in the payment transaction. Those rules are a dependency of the payment endpoints.
 8. **Rate limiting (BE-A06):** `429` responses are ProblemDetails with a `Retry-After` header.
 9. **Cache headers:** authenticated responses are sent with `Cache-Control: no-store` unless an endpoint is explicitly designated cacheable, so the Next.js data cache or any proxy cannot share personalised responses between users.
 10. **Consumers:** the Next.js server and the browser consume the same API and the same ProblemDetails shape, including `412`, `428` and `429` with `Retry-After`. A typed client generated from the committed OpenAPI document is proposed to the frontend owner, so contract changes show up as build errors.
@@ -82,7 +82,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
 
 ### Open points (tracked in follow-up actions, not decided here)
 
-- Choice of Scalar vs Swagger UI (licence and package check).
+- Choice of Scalar vs Swagger UI (both licences checked and MIT, see Evidence; the choice is still open).
 - The `type` URI convention for ProblemDetails.
 - The exact meaning of "Release environment" (hosting ADR).
 
@@ -104,7 +104,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
 
 1. Verify during implementation (**not yet done**): a verification matrix for 400 (binding), 400 and 422 (validation), 401, 403, 404, 409 (domain), 429 and 500, in Development and Production configuration. Each must return ProblemDetails with a correlation ID and no internals.
 2. Verify that the committed OpenAPI document includes the schemas, examples and security scheme BE-C03 asks for.
-3. Choose Scalar or Swagger UI after checking NuGet licence metadata (**not verified**).
+3. Choose Scalar or Swagger UI (package licences are verified, see Evidence).
 4. Agree the versioning policy (what counts as a breaking change).
 5. Verify during implementation (**not yet done**): ETag and `If-Match` over a database concurrency token, returning `412` on a stale write, and idempotent replay with `Idempotency-Key`. Confirm with the database ADR owner which concurrency mechanism is available.
 6. Background jobs, the outbox and real-time push (ARC-09, BE-C08, BE-A03, BE-A04) are proposed in `ADR-Jobs-Outbox-and-Real-Time-Push.md`. The `Idempotency-Key` store and replay rules are defined there.
@@ -119,9 +119,9 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
   - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/handle-errors
   - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/minimal-apis/parameter-binding
   - https://learn.microsoft.com/en-us/aspnet/core/fundamentals/openapi/aspnetcore-openapi
-- Licences read from project repositories: dotnet/aspnetcore is MIT; Scalar is MIT. **NuGet package metadata could not be checked**, because `api.nuget.org` failed with a TLS error on the authoring machine.
+- Licences read from project repositories: dotnet/aspnetcore is MIT; Scalar is MIT. On 2026-12-01 the NuGet package metadata was also read through the Microsoft package feed proxy (`api.nuget.org` fails TLS from the authoring network): `Microsoft.AspNetCore.OpenApi` 10.0.15, `Microsoft.OpenApi` 2.13.0, `Scalar.AspNetCore` 3.2.0 and `Swashbuckle.AspNetCore.SwaggerUI` 11.0.1 are all MIT. Other packages are not verified.
 - Requirement wording: capstone requirements v1.4, quoted in the working specification `docs/capstone-spec/` (ids above); BE-C03, BE-C05 and ARC-07 wording was re-confirmed against the source document.
 
 ## AI assistance
 
-GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Verification is tracked as implementation follow-up (see Follow-up actions) and is not a condition of this ADR. Human review is pending and will happen in the pull request.
+GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Verification is tracked as implementation follow-up (see Follow-up actions) and is not a condition of this ADR. The ADR was reviewed in pull request #20, which received approving reviews from two team members, and the comments raised there were addressed.
