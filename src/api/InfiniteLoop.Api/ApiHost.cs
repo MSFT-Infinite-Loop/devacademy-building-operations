@@ -1,5 +1,6 @@
 using InfiniteLoop.Api.Infrastructure;
 using InfiniteLoop.Api.Infrastructure.Correlation;
+using InfiniteLoop.Api.Infrastructure.Errors;
 using InfiniteLoop.Api.Modules.System;
 
 namespace InfiniteLoop.Api;
@@ -16,6 +17,7 @@ public static class ApiHost
         });
 
         builder.Services.AddApiHealth();
+        builder.Services.AddApiErrorHandling();
         builder.Services.AddSingleton<IApiModule, SystemModule>();
 
         return builder;
@@ -24,6 +26,7 @@ public static class ApiHost
     public static WebApplication UseApiPipeline(this WebApplication app)
     {
         app.UseMiddleware<CorrelationIdMiddleware>();
+        app.UseApiErrorHandling();
         return app;
     }
 
