@@ -1,0 +1,42 @@
+using InfiniteLoop.Api.Infrastructure;
+using InfiniteLoop.Api.Infrastructure.Correlation;
+using InfiniteLoop.Api.Modules.System;
+
+namespace InfiniteLoop.Api;
+
+public static class ApiHost
+{
+    public static WebApplicationBuilder AddApiServices(this WebApplicationBuilder builder)
+    {
+        builder.Logging.AddJsonConsole(options =>
+        {
+            options.IncludeScopes = true;
+            options.UseUtcTimestamp = true;
+            options.TimestampFormat = "O";
+        });
+
+        builder.Services.AddApiHealth();
+        builder.Services.AddSingleton<IApiModule, SystemModule>();
+
+        return builder;
+    }
+
+    public static WebApplication UseApiPipeline(this WebApplication app)
+    {
+        app.UseMiddleware<CorrelationIdMiddleware>();
+        return app;
+    }
+
+    public static WebApplication MapApi(this WebApplication app)
+    {
+        app.MapApiHealth();
+
+        var v1 = app.MapGroup("/api/v1");
+        foreach (var module in app.Services.GetServices<IApiModule>())
+        {
+            module.MapEndpoints(v1);
+        }
+
+        return app;
+    }
+}
