@@ -78,7 +78,7 @@ When someone records effort for another participant:
 
 ## Learning limit
 
-Package-relevant learning may count only within the capstone limit. Report learning hours separately and do not claim that a participant remains below the limit without calculating all eligible entries.
+Package-relevant learning may count up to 25% of a participant's total logged hours (PRC-07). Report learning hours separately and do not claim that a participant remains below the limit without calculating all eligible entries.
 
 ## Pre-kick-off effort
 
