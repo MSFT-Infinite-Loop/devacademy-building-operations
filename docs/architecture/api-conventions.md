@@ -43,24 +43,24 @@ Errors: `400` malformed or invalid input, `401` not signed in, `403` signed in b
 
 - List endpoints take `page` (from 1) and `pageSize` (default 25, maximum 100) and return `{ items, page, pageSize, totalCount }`.
 - Filters are plain query parameters named after the field: `status=Assigned&priority=High`. Repeating a parameter means "any of". Unknown parameters return `400`.
-- Sorting uses `sort=<field>` for ascending and `sort=-<field>` for descending, for example `sort=-dueAt`. Every list has a stable default order with a unique tie-breaker so pages do not overlap.
+- Sorting uses `sort=<field>` for ascending and `sort=-<field>` for descending, for example `sort=-dueAt`. Every list has a stable default order with a unique tie-breaker, so a list read page by page does not repeat or skip rows while the data stays the same. Page numbers are not a snapshot: an insert, a delete or a change to a sort key between two requests can still repeat or skip a row. Where stable traversal matters (for example the audit trail and exports), use cursor (keyset) pagination or read from a snapshot instead; see open question 5.
 - Authorization filters are applied before pagination, so counts never reveal records the caller cannot see.
 
 ## Concurrency and idempotency headers
 
 - Resources with an optimistic-concurrency contract (work orders, leases, statements) return an `ETag` and require `If-Match` on updates. Stale writes return `412`; a missing `If-Match` returns `428`.
-- Payment endpoints require an `Idempotency-Key` header. The same key with the same request returns the original result and records nothing new. The same key with a different request (for example a different amount) is rejected with `422`. While the first request with a key is still being processed, a repeat gets `409`. Keys expire after a documented period.
+- Payment endpoints require an `Idempotency-Key` header. The same key with the same request returns the original result and records nothing new. The same key with a different request (for example a different amount) is rejected with `422`. While the first request with a key is still being processed, a repeat gets `409`. Keys expire after a documented period. The key store and its transaction rules are defined in the jobs, outbox and real-time ADR ([#28](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28), proposed and still open).
 
 ## Dates, times and money
 
 - Instants are UTC ISO 8601 with `Z`, for example `2026-11-25T14:00:00Z`. The API never accepts or returns local times; the frontend formats them for the user.
 - Calendar dates with no time (billing periods, lease start and end) are `YYYY-MM-DD`.
-- Money is an object `{ "amount": "123.45", "currency": "RON" }` with the amount as a decimal string, never a floating-point number. Rounding rules for billing are defined in the billing feature specs **(TBC with the database owner and the billing module)**.
+- Money is an object `{ "amount": "123.45", "currency": "RON" }` with the amount as a decimal string, never a floating-point number. Every amount carries an explicit currency code and the default is RON (PX-05). Rounding rules for billing are defined in the billing feature specs **(TBC with the database owner and the billing module)**.
 
 ## Open questions
 
 1. Key type and format of identifiers (database ADR).
 2. `type` URI convention for ProblemDetails.
 3. Whether the money object uses minor units instead of a decimal string.
-4. Default currency and locale handling for English and Romanian (X6 is optional).
+4. Locale and number or date formatting for English and Romanian (X6 is optional). The default currency is already decided: RON (PX-05).
 5. Cursor pagination for very large lists (audit trail) in place of page numbers.
