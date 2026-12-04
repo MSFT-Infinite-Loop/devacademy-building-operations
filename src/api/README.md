@@ -4,7 +4,7 @@ ASP.NET Core on .NET 10. The solution file is `InfiniteLoop.slnx` at the reposit
 
 ## Run
 
-- Whole stack (API, PostgreSQL 16, Valkey 8.1): `podman compose up -d --build` from the repository root. Stop it with `podman compose down -v`.
+- Whole stack (API, PostgreSQL 16, Valkey 8.1): `podman compose up -d --build` from the repository root. Stop it with `podman compose down -v`. The API image is built from `infra/api.Dockerfile`.
 - API only: `dotnet run --project src/api/InfiniteLoop.Api`
 - Tests: `dotnet test`
 
