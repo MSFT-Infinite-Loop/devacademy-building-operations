@@ -1,7 +1,7 @@
 # Team decision register
 
 - **Status:** Active
-- **Last updated:** 2026-11-27
+- **Last updated:** 2026-12-04
 - **Purpose:** Canonical record of live team decisions, proposals, and unresolved choices
 
 The official DevAcademy requirements define the allowed and mandatory boundaries. This register records the team's choices and explicitly approved program exceptions without rewriting the static requirements.
@@ -25,7 +25,7 @@ Do not treat a provisional or open entry as approved.
 | D-04 | Repository and board host | Decided | GitHub organization `MSFT-Infinite-Loop`, organization repository, and organization Project; repository visibility is governed by D-35 | GitHub issue #4; D-35 supersedes the original private-repository position |
 | D-05 | Product name and branding | Provisional | `Infinite Loop Building Operations Platform` | Confirm in the Team Charter |
 | D-06 | Frontend framework | Open | Next.js 16+ or TanStack Start 1.x | Frontend ADR |
-| D-07 | API style | Open | Controllers or Minimal APIs | API-style ADR |
+| D-07 | API style | Decided | Minimal APIs with one endpoint group per module, versioned by URL segment under `/api/v1`; ProblemDetails errors | [ADR-API-Style](../adr/ADR-API-Style.md), pull request #20 |
 | D-08 | Database engine and model | Open | TBD from the allowed set | Database ADR |
 | D-09 | Identity and authentication | Open | TBD from the allowed set | Authentication ADR |
 | D-10 | Caching approach | Open | TBD | Caching ADR |
@@ -62,6 +62,8 @@ Do not treat a provisional or open entry as approved.
 - **Verified on 2026-11-27:** GitHub reports this repository public, with an active `main` ruleset and `preview` unprotected. CODEOWNERS is absent on `preview`; required PR build/test status checks and Actions-run evidence are still missing. Secret-scanning and push-protection settings have not been verified.
 - **Follow-up:** Complete and verify [GIT-06 protections](../capstone-spec/14-process-git-planning.md#3-branch-model-and-mandatory-branch-protection) and approved CODEOWNERS assignments through issue #4, required CI through [issue #9](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/9), and public-content review plus full-history secret-scan evidence through [issue #17](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/17).
 - **Limits:** Only repository visibility is excepted. Jury access, review and release rules, security/privacy, and all other requirements remain in force. This does not approve the Charter, plan, or ADRs, or grant redistribution permission for the official requirements document or third-party material. Keep private communications, contact details, and secrets out of public content; application data must remain synthetic.
+
+| D-36 | Official kick-off and effort eligibility | Decided | Official kick-off / Week 1: 2026-11-02. Actual team start: 2026-11-23; this does not reset the calendar or set the eligibility cutoff. Exclude work before the official kick-off from `Completed Hours` and the 40-hour requirement; retain any records for audit. | Carlos confirmed both dates and requested the exclusion on 2026-12-04 during the [PR #25](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/25) review follow-up. The exclusion is a chosen policy, not a claimed jury ruling. |
 
 ## Maintenance
 
