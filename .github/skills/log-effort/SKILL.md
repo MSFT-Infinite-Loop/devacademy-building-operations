@@ -64,7 +64,7 @@ If work spans multiple leaf items, ask the participant to provide the actual all
 
 ### 3. Determine eligibility
 
-Apply [the effort policy](./references/effort-policy.md), including the pre-kick-off rule. Preserve provisional entries for audit but do not include them in `Completed Hours`.
+Apply [the effort policy](./references/effort-policy.md), including the pre-kick-off rule. Preserve excluded and provisional entries for audit but do not include them in `Completed Hours`.
 
 ### 4. Build the structured comment
 
@@ -82,7 +82,7 @@ Use this exact shape:
 | Activity | `activity` |
 | Hours | `decimal` |
 | Evidence | URL |
-| Eligibility | Eligible or provisional reason |
+| Eligibility | Eligible, Excluded - pre-kick-off, or provisional reason |
 ```
 
 If recording on behalf of someone else, add:
@@ -126,7 +126,7 @@ Add a correction using this shape:
 | Corrected activity | `activity` |
 | Corrected hours | `decimal` |
 | Corrected evidence | URL |
-| Eligibility | Eligible or provisional reason |
+| Eligibility | Eligible, Excluded - pre-kick-off, or provisional reason |
 ```
 
 Include the `Recorded by` row for delegated corrections as for entries. Use the same ledger calculation with this correction included once, then follow **Apply and verify**.

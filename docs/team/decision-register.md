@@ -1,7 +1,7 @@
 # Team decision register
 
 - **Status:** Active
-- **Last updated:** 2026-11-23
+- **Last updated:** 2026-12-04
 - **Purpose:** Canonical record of live team decisions, proposals, and unresolved choices
 
 The official DevAcademy requirements define the allowed and mandatory boundaries. This register records the team's choices within those boundaries.
@@ -53,6 +53,7 @@ Do not treat a provisional or open entry as approved.
 | D-32 | Stale pack status snapshots | Decided | Remove team-specific snapshot statements from the imported pack and direct readers to the canonical team decision register | Pack-import review |
 | D-33 | Weekly release PR template | Decided | Maintain the canonical release PR template at `.github/PULL_REQUEST_TEMPLATE/release.md` for GitHub-prefilled `preview` to `main` release PRs | Pack-import review |
 | D-34 | Requirements-pack row integrity | Decided | Preserve all 234 validated requirement rows exactly during import; adapt only surrounding guidance and repository integration material | Pack-import review |
+| D-36 | Official kick-off and effort eligibility | Decided | Official kick-off / Week 1: 2026-11-02. Actual team start: 2026-11-23; this does not reset the calendar or set the eligibility cutoff. Exclude work before the official kick-off from `Completed Hours` and the 40-hour requirement; retain any records for audit. | Carlos confirmed both dates and requested the exclusion on 2026-12-04 during the [PR #25](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/25) review follow-up. The exclusion is a chosen policy, not a claimed jury ruling. |
 
 ## Maintenance
 

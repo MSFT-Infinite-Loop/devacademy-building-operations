@@ -23,7 +23,7 @@
 | Exact duplicate | None / Found | |
 | Near-duplicate | None / Review required | |
 | Authorship | Direct / On behalf with confirmation / Unverified | |
-| Pre-kick-off eligibility | Eligible / Provisional / Not applicable | |
+| Pre-kick-off eligibility | Eligible / Excluded / Provisional / Not applicable | |
 
 ## Completed Hours calculation
 
