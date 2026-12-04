@@ -1,0 +1,107 @@
+name: Deploy - Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to deploy (e.g. v0.2.0)"
+        required: true
+        type: string
+      approved_release_pr:
+        description: "Approved release PR number (for traceability)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-release
+  cancel-in-progress: false
+
+jobs:
+  deploy-release:
+    name: Build, migrate, deploy candidate, smoke-test, and promote Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "RELEASE_BUILD_AND_PUBLISH_COMMAND=${RELEASE_BUILD_AND_PUBLISH_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_MIGRATION_COMMAND=${RELEASE_MIGRATION_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_DEPLOY_CANDIDATE_COMMAND=${RELEASE_DEPLOY_CANDIDATE_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_SMOKE_TEST_COMMAND=${RELEASE_SMOKE_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_PROMOTE_COMMAND=${RELEASE_PROMOTE_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_ROLLBACK_COMMAND=${RELEASE_ROLLBACK_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_SBOM_COMMAND=${RELEASE_SBOM_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in RELEASE_BUILD_AND_PUBLISH_COMMAND RELEASE_MIGRATION_COMMAND RELEASE_DEPLOY_CANDIDATE_COMMAND RELEASE_SMOKE_TEST_COMMAND RELEASE_PROMOTE_COMMAND RELEASE_ROLLBACK_COMMAND RELEASE_SBOM_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              echo "::error title=Release CD command not configured::.github/cd/commands.env -> ${var} is still __SET_ME__. See .github/cd/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Build and publish release images
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_BUILD_AND_PUBLISH_COMMAND}"
+
+      - name: Generate release SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_SBOM_COMMAND}"
+
+      - name: Apply migration before traffic
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_MIGRATION_COMMAND}"
+
+      - name: Deploy candidate revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_DEPLOY_CANDIDATE_COMMAND}"
+
+      - name: Run release smoke tests
+        id: smoke
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_SMOKE_TEST_COMMAND}"
+
+      - name: Promote release traffic
+        if: steps.smoke.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_PROMOTE_COMMAND}"
+
+      - name: Rollback release traffic
+        if: steps.smoke.outcome != 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_ROLLBACK_COMMAND}"
+
+      - name: Fail workflow if smoke tests failed
+        if: steps.smoke.outcome != 'success'
+        shell: bash
+        run: |
+          echo "::error title=Release smoke tests failed::Rollback command executed. Inspect logs and fix-forward before retry."
+          exit 1

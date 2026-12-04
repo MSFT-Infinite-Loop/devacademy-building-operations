@@ -1,0 +1,61 @@
+name: Advanced Validation - Weekly
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: advanced-validation-weekly
+  cancel-in-progress: true
+
+jobs:
+  weekly-advanced-validation:
+    name: Load, DAST, and chaos validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "WEEKLY_LOAD_TEST_COMMAND=${WEEKLY_LOAD_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "WEEKLY_DAST_COMMAND=${WEEKLY_DAST_COMMAND}" >> "$GITHUB_ENV"
+          echo "WEEKLY_CHAOS_TEST_COMMAND=${WEEKLY_CHAOS_TEST_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in WEEKLY_LOAD_TEST_COMMAND WEEKLY_DAST_COMMAND WEEKLY_CHAOS_TEST_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              echo "::error title=Advanced validation command not configured::.github/cd/commands.env -> ${var} is still __SET_ME__. See .github/cd/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Run load validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${WEEKLY_LOAD_TEST_COMMAND}"
+
+      - name: Run DAST validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${WEEKLY_DAST_COMMAND}"
+
+      - name: Run chaos validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${WEEKLY_CHAOS_TEST_COMMAND}"

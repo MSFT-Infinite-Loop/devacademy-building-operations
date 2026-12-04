@@ -1,0 +1,127 @@
+name: Deploy - PR Ephemeral Preview
+
+on:
+  pull_request:
+    branches:
+      - preview
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - closed
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-ephemeral:
+    if: github.event.action != 'closed'
+    name: Create/update PR ephemeral preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "PR_PREVIEW_DEPLOY_COMMAND=${PR_PREVIEW_DEPLOY_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_SEED_COMMAND=${PR_PREVIEW_SEED_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_SMOKE_TEST_COMMAND=${PR_PREVIEW_SMOKE_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_URL_COMMAND=${PR_PREVIEW_URL_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in PR_PREVIEW_DEPLOY_COMMAND PR_PREVIEW_SEED_COMMAND PR_PREVIEW_SMOKE_TEST_COMMAND PR_PREVIEW_URL_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              echo "::error title=PR preview command not configured::.github/cd/commands.env -> ${var} is still __SET_ME__. See .github/cd/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Deploy PR preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_DEPLOY_COMMAND}"
+
+      - name: Seed PR preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_SEED_COMMAND}"
+
+      - name: Smoke test PR preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_SMOKE_TEST_COMMAND}"
+
+      - name: Resolve PR preview URL
+        id: pr-url
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(bash -lc "${PR_PREVIEW_URL_COMMAND}")"
+          if [ -z "$url" ]; then
+            echo "::error title=Missing PR preview URL::URL command returned an empty value."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Comment PR with preview URL
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const body = `Ephemeral preview is ready: ${process.env.PR_PREVIEW_URL}`;
+            github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.payload.pull_request.number,
+              body
+            });
+        env:
+          PR_PREVIEW_URL: ${{ steps.pr-url.outputs.url }}
+
+  teardown-ephemeral:
+    if: github.event.action == 'closed'
+    name: Teardown PR ephemeral preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load teardown command
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "PR_PREVIEW_TEARDOWN_COMMAND=${PR_PREVIEW_TEARDOWN_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholder
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${PR_PREVIEW_TEARDOWN_COMMAND}" = "__SET_ME__" ]; then
+            echo "::error title=PR teardown command not configured::.github/cd/commands.env -> PR_PREVIEW_TEARDOWN_COMMAND is still __SET_ME__. See .github/cd/README.md."
+            exit 1
+          fi
+
+      - name: Teardown PR preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_TEARDOWN_COMMAND}"
