@@ -4,11 +4,14 @@ All notable changes to this project will be documented here.
 
 ## Unreleased
 
-### Planned v0.1.0 - documentation and governance baseline
+### v0.1.0 candidate - documentation and governance checkpoint
 
-This entry prepares release notes; it does not establish that a release PR,
-version tag, or GitHub Release has been created. This baseline does not include
-a runnable application.
+This entry records a documentation and governance checkpoint, not a compliant
+capstone release. It does not establish that a release PR, version tag, or
+GitHub Release has been created. `v0.1.0` remains a candidate until the runnable
+versioned-image and smoke-test requirements of OPS-C04 and OPS-C05 are met, or
+an applicable jury-approved exception is linked. No runnable application is
+included in this checkpoint.
 
 - Created the initial repository governance and documentation scaffold.
 - Imported the canonical v1.4 capstone working specification, requirement index,
