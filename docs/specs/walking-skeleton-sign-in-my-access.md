@@ -6,7 +6,7 @@
 - **Requirement IDs:** M1-01, M1-02, M1-03, M1-04 (seeded accounts only, no self-registration), M1-05, M1-06, FE-C01, FE-C02, BE-C01, BE-C04, BE-C10, BE-C11, DB-C01, DB-C02, OPS-C03, OPS-C04, SEC-02, SEC-03, SEC-05, SEC-12, PX-08 (partial), OWN-04, AI-03
 - **Package owner:** Cross-cutting (package ownership is not yet agreed; owners below are proposals)
 
-This spec depends on ADRs that are not yet Accepted: the API style ADR is merged but still marked Proposed, and the authentication, database, frontend, application architecture and hosting ADRs are open pull requests. Where it relies on one, the dependency is named. If an ADR changes, this spec changes with it. No implementation is opened for review until the required ADRs are accepted and a compliant feature branch exists (issue #12).
+Status of the ADRs this spec relies on (7 December): the API style ADR is Accepted. The authentication, frontend, application architecture, hosting, caching and jobs ADRs are merged into `preview` but still marked Proposed, so they are not yet accepted decisions. The database ADR (#29) and the data model v0 draft (#39) are open pull requests. Where it relies on one, the dependency is named. If an ADR changes, this spec changes with it. No implementation is opened for review until the required ADRs are accepted and a compliant feature branch exists (issue #12).
 
 ## Problem and users
 
@@ -52,43 +52,45 @@ Numbered for traceability from tests.
 
 ## API contract
 
-Conventions follow the API style ADR (merged, status still Proposed) and `docs/architecture/api-conventions.md`: Minimal APIs, `/api/v1`, ProblemDetails with a correlation ID, `Cache-Control: no-store` on authenticated responses, OpenAPI document committed with the code.
+Conventions follow the API style ADR (Accepted) and `docs/architecture/api-conventions.md`: Minimal APIs, `/api/v1`, ProblemDetails with a correlation ID, `Cache-Control: no-store` on authenticated responses, OpenAPI document committed with the code.
 
 | Endpoint | Who | Success | Failures |
 |---|---|---|---|
-| `GET /api/v1/auth/antiforgery` | anonymous | `204` + antiforgery cookie | - |
+| `GET /api/v1/auth/antiforgery` | anonymous | `204`; sets an `HttpOnly` antiforgery cookie and a script-readable `XSRF-TOKEN` cookie that carries the request token | - |
 | `POST /api/v1/auth/sign-in` `{ email, password }` | anonymous | `204` + session cookie | `400` validation, `401` generic, `429` + `Retry-After` |
 | `POST /api/v1/auth/sign-out` | authenticated | `204`; the signed-out session is invalidated on the server | `401` |
 | `GET /api/v1/me` | any authenticated | `200` `{ personId, displayName, roles: [{ role, scope: { type, id, name } }] }` | `401` |
 | `GET /api/v1/admin/overview` | Administrator | `200` `{ buildings, units, accounts }` (counts) | `401`, `403` |
 | `GET /api/v1/manager/buildings` | Building Manager | `200` own buildings | `401`, `403` |
-| `GET /api/v1/resident/units` | Resident | `200` own units (via lease, ownership or household) | `401`, `403` |
+| `GET /api/v1/resident/units` | Resident | `200` own units (in this slice: units with a lease on which the resident is a tenant) | `401`, `403` |
 | `GET /api/v1/technician/assignments` | Technician | `200` `{ buildings: [...], workOrders: [] }` | `401`, `403` |
 | `GET /api/v1/units/{unitId}` | role and relationship | `200` `{ id, number, type, buildingId }` | `401`, `403` (Technician), `404` (no relationship) |
 | `GET /health/live`, `GET /health/ready` | anonymous | `200` (ready checks the database) | `503` |
 
-Authorization rules for `GET /api/v1/units/{unitId}`: Administrator any unit; Building Manager a unit in an assigned building; Resident a unit where they are a party through ownership, lease and lease tenant, or household member; Technician never (the permissions matrix gives Technicians no unit access). Unmatched relationships return `404` so the API does not confirm the unit exists (proposed; see open questions). Role-gated endpoints return `403`. The rules come from the [roles and permissions matrix](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/preview/docs/capstone-spec/04-product-scenarios-roles-domain.md#4-roles-and-permissions-matrix): the role permits the action, the assignment's scope covers the resource, and any required relationship holds.
+Authorization rules for `GET /api/v1/units/{unitId}`: Administrator any unit; Building Manager a unit in an assigned building; Resident a unit where they are a party. In this slice that means a lease on which they are a tenant (Lease and LeaseTenant). Ownership and household membership are in the permissions matrix but are deferred to the M3 slice, which adds their tables and real-database authorization tests. The handler reads relationships behind a small interface, so adding them later changes no endpoint contract; Technician never (the permissions matrix gives Technicians no unit access). Unmatched relationships return `404` so the API does not confirm the unit exists (proposed; see open questions). Role-gated endpoints return `403`. The rules come from the [roles and permissions matrix](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/preview/docs/capstone-spec/04-product-scenarios-roles-domain.md#4-roles-and-permissions-matrix): the role permits the action, the assignment's scope covers the resource, and any required relationship holds.
 
-Sign-in flow (follows the authentication ADR and the frontend ADR): Next.js renders the sign-in page. The browser obtains an antiforgery token from `GET /api/v1/auth/antiforgery` and submits sign-in directly to the API through the same-origin proxy. The API validates the token and sets the cookie itself, so the Next.js server neither relays the form nor passes `Set-Cookie` back. After sign-in, the Next.js server only forwards the user's cookie when it fetches data to render a protected page.
+Sign-in flow (follows the authentication ADR and the frontend ADR): Next.js renders the sign-in page. Script on that page (not a plain HTML form post) calls `GET /api/v1/auth/antiforgery`, then sends `POST /api/v1/auth/sign-in` as JSON through the same-origin proxy, with the `XSRF-TOKEN` cookie value in the `X-XSRF-TOKEN` header, as the authentication ADR describes. This is a proposal for the frontend owner to confirm, because the frontend ADR does not say how the sign-in form submits. The API validates the token and sets the cookie itself, so the Next.js server neither relays the form nor passes `Set-Cookie` back. After sign-in, the Next.js server only forwards the user's cookie when it fetches data to render a protected page.
 
 Request and response bodies are exactly the fields above; no further fields without a spec update. Examples and the cookie security scheme are included in the OpenAPI document.
 
 ## Data changes
 
-Minimum tables for the slice (names and conventions follow the database ADR, which is still an open pull request, #29):
+Minimum tables for the slice (names and conventions follow the database ADR, which is still an open pull request, #29, with the data model v0 draft in #39):
 
-- **Person** (identity and contact data, separate from the account, M1-03), **Account** (sign-in identity, `IsActive`, never hard-deleted), **RoleAssignment** (account, role, scope type and scope id), **Building**, **Unit**, **Lease** and **LeaseTenant** (links Ana to unit 4B). Ownership and HouseholdMember are not seeded in the slice but the unit authorization handler is written against the same relationship concept.
+- **Person** (identity and contact data, separate from the account, M1-03), **Account** (sign-in identity, `IsActive`, never hard-deleted), **RoleAssignment** (account, role, scope type and scope id), **Building**, **Unit**, **Lease** and **LeaseTenant** (links Ana to unit 4B). Ownership and HouseholdMember are not part of this slice (see the resident rule above); they arrive with the M3 slice.
+- **UserSession** (proposal, added after review feedback from the database owner): session id, account id, created and expiry times, and a revoked time. The session cookie carries the session id, and every request checks that the session exists, is not revoked and has not expired, so sign-out ends only that session and works across every API replica (the hosting ADR allows up to three). A short in-process cache can reduce database reads. The alternatives are weaker here: a ticket store in the cache ties sign-in to the cache being available and persistent, and the security stamp would end every session of the user. The backend owner confirms the mechanism; the table is listed now so the first migration can include it.
+- **Identity and Person** (proposal): the Identity user table is the Account table, with a unique, nullable `PersonId` that points to Person, because a person may exist without an account (M1-03). The database owner confirms table and column names.
 - Constraints: foreign keys, unique email per account, unique unit number within a building, role from the four allowed roles.
 - Migrations: created by the migration process agreed between the backend and database owners (proposal: EF Core code-first, applied by a one-shot migrate step). The migration is validated against an ephemeral database in CI (OPS-C03).
 - Seed (synthetic data only): the four personas, buildings Aurora Residence and a second building (name TBD), unit 4B and a small number of other units, Ana's lease on 4B, Mihai assigned to both buildings, Ioana assigned to Aurora Residence. The seed is idempotent. Demo passwords come from configuration, are documented for local use only, and are never reused for hosted environments (secrets).
 - Negative authorization cases (a building a manager is not assigned to, a unit another tenant leases) are created by the tests as fixtures, not added to the demo seed.
 - Indexes: only those implied by the unique constraints.
-- Concurrency and transactions: none needed for reads. Sign-in updates lockout counters through the Identity store.
+- Concurrency and transactions: none needed for reads. Sign-in updates lockout counters through the Identity store and creates a UserSession row; sign-out sets its revoked time.
 
 ## Security and privacy
 
-- Authentication follows the authentication ADR (open pull request): ASP.NET Core Identity with cookie sessions and our own endpoints; no self-registration; deny-by-default fallback policy; resource-based handler for `units/{unitId}`.
-- Sign-out invalidates the session on the server (SEC-02) without ending the same user's other sessions. The mechanism is chosen during implementation.
+- Authentication follows the authentication ADR (merged, status Proposed): ASP.NET Core Identity with cookie sessions and our own endpoints; no self-registration; deny-by-default fallback policy; resource-based handler for `units/{unitId}`.
+- Sign-out invalidates the session on the server (SEC-02) without ending the same user's other sessions. The proposed mechanism is the UserSession table described under Data changes.
 - Anonymous endpoints are only sign-in, antiforgery, health. Everything else requires a session.
 - CSRF: antiforgery validation on sign-in and sign-out and every unsafe cookie-authenticated request; origin checks as defence in depth.
 - Rate limiting on sign-in: the address-plus-username pair and the address alone, both per API replica, plus a database-backed account lockout shared by all replicas. Failed sign-ins return one generic response whatever the account state.
@@ -158,24 +160,25 @@ Proposed child issues (owners are suggestions from the ADR table, not agreed):
 
 ## Dependencies
 
-- Accepted ADRs: API style, authentication and authorization, database, frontend framework, application architecture, hosting (for later Preview deployment). Caching, jobs and real-time ADRs are not needed for this slice.
+- ADRs that must be Accepted before implementation: authentication and authorization, database, frontend framework, application architecture, and hosting (for later Preview deployment). The API style ADR is already Accepted. The caching and jobs ADRs are not needed for this slice.
 - Repository governance and the branch workflow approved (issue #4); development environments ready (issue #8): .NET 10 SDK, Node, Podman or Rancher Desktop.
 - CI skeleton available (issue #9; the draft in PR #32 still has placeholder commands).
-- Database decisions from the database owner: conventions, migration process, seed ownership.
+- Database decisions from the database owner. His answers on #29 so far: EF Core code-first migrations kept in the backend solution, which he reviews; a PostgreSQL trigger that increments the `bigint` version, to be checked with EF Core; PostgreSQL 16 as the baseline. The seed split is still to be agreed.
 
 ## Open questions
 
 1. `404` versus `403` for object-level denial on identifier-addressed resources (this spec proposes `404`; role-level denial stays `403`).
 2. Name and data of the second seeded building (PX-08 needs at least two); PX-08 says "Aurora Residence" and the personas must exist.
-3. How the Identity user links to the Person record (M1-03); owner is the database and backend owners.
+3. How the Identity user links to the Person record (M1-03): proposed above as a nullable `PersonId` on the account. The database owner confirms, since data model v0 (#39) marks this relationship as needing review.
 4. Sign-in identifier: email or username.
 5. SEC-02 values: session lifetime, security-stamp interval, lockout and rate limits. The authentication ADR proposes starting numbers for the team to confirm.
 6. Proposal: the Compose file includes the Valkey container from the start, since OPS-C04 asks for "database, cache and seed data included". The API does not use it until the caching slice. To confirm with the DevOps owner.
 7. Single origin behind a reverse proxy: both the authentication and frontend ADRs assume it. The open point is whether Azure Container Apps ingress can provide it (path routing, WebSockets, forwarded headers) or a proxy container is needed (hosting owner).
 8. Which checks become required on the first pull requests, given the CI skeleton (#32) still has placeholder commands.
 9. Who authors the first two specs per participant (AI-03 requires at least two each); this spec counts for the author only.
-10. How the sign-in page obtains its antiforgery token before the first request, and the session-invalidation mechanism behind sign-out (the authentication ADR leaves both to implementation).
+10. Antiforgery and sign-out. The proposal is script-driven sign-in with the `X-XSRF-TOKEN` header (frontend owner to confirm), and a UserSession table behind sign-out (database and backend owners to confirm).
+11. Seed ownership: the database owner suggested discussing the split between the domain seed and Identity-created accounts. Proposal: the database owner writes the domain seed, and the backend creates the four accounts through Identity so password hashing stays there.
 
 ## AI assistance and verification
 
-GitHub Copilot (Claude) drafted this specification from issue #12, the capstone requirements as recorded in the repository's working specification, and the proposed ADRs, then updated it after review feedback on the authentication and frontend ADRs (#23, #26). Requirement IDs and the permissions-matrix rows were taken from the requirements; the endpoint design, status-code choices, seed content and task split are proposals. No code for this feature was written or run. The backend foundation mentioned in the work breakdown was built and tested separately and is not part of this specification's evidence. Human review by the track owners is pending, and any claim here that depends on an unaccepted ADR may change.
+GitHub Copilot (Claude) drafted this specification from issue #12, the capstone requirements as recorded in the repository's working specification, and the proposed ADRs, then updated it after review feedback on the authentication and frontend ADRs (#23, #26) and review points from the database owner on 7 December (resident relationships, antiforgery, stale ADR status, session records). Requirement IDs and the permissions-matrix rows were taken from the requirements; the endpoint design, status-code choices, seed content and task split are proposals. No code for this feature was written or run. The backend foundation mentioned in the work breakdown was built and tested separately and is not part of this specification's evidence. Human review by the track owners is pending, and any claim here that depends on an unaccepted ADR may change.
