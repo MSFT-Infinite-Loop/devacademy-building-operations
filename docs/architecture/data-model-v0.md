@@ -75,7 +75,8 @@ not stored as plaintext.
 | Concept | Proposed information and purpose | Relationships and rules |
 | --- | --- | --- |
 | Person | Identifier and minimum identity/contact information needed for the agreed sign-in and resident workflows. Each personal field and its purpose still need review (M3-01, SEC-13). | May exist without an account; can be a tenant and have multiple roles (M1-03). |
-| UserAccount / Account | Identifier, sign-in identity, active/deactivated state and provider-managed authentication data. | Linked to a Person; never hard-deleted (M1-04). The relationship to ASP.NET Core Identity and where `PersonId` and activation state live are open. |
+| UserAccount / Account | Identifier, sign-in identity, active/deactivated state and provider-managed authentication data. | Never hard-deleted (M1-04). PR #34 proposes Identity as Account with a unique, nullable `PersonId`; the database review recommends a non-nullable unique reference unless accounts without a Person are intentional. The diagram above illustrates the latter, still-unapproved proposal. Identity mapping, nullability and activation-state placement remain open. |
+| UserSession | Proposed session identifier, account reference, creation and expiry instants, and optional revocation instant. | PR #34 proposes a server-side session record so sign-out revokes one session without ending other sessions for the same account. The database and backend owners still need to agree the mechanism and table. |
 | RoleAssignment | Account, role and applicable scope. | Support the four roles and appropriate platform/building/unit scope (M1-02). Scope representation and constraints require review; grants do not replace resource authorization. |
 | Building | Identifier and name for the slice. | Owns units; the full module also needs address, contact and status (M2-01). |
 | Unit | Identifier, building, unit number and type for the slice. | PR #34 proposes uniqueness of number within a building. The full model also needs floor, area and rooms (M2-01); how floor 4 is represented in the first slice is open. |
@@ -87,6 +88,15 @@ personas/accounts, a second building and a small set of supporting units and
 leases. This is **partial** seed data, not the full PX-08 dataset. The seed must
 be repeatable and restricted to approved development, test and demo environments.
 Domain-seed ownership and Identity account creation are still under discussion.
+The proposed split is for the database owner to prepare domain data and the
+backend to create accounts through Identity; neither ownership nor the split is
+an accepted decision.
+
+The proposed session check must reject a revoked session on the next protected
+request, including on another API replica, while preserving other sessions.
+An in-process cache could return stale state after sign-out; invalidation or
+revalidation across replicas, or another mechanism satisfying that behavior,
+needs agreement and a cross-replica test.
 
 ## Invariants to carry into later design
 
@@ -119,8 +129,9 @@ retention periods and constraints remain to be specified and tested.
 
 ## Review questions and next steps
 
-1. Agree the Person-to-Identity account mapping, sign-in identifier, scoped
-   role representation and unit authorization with the backend owner.
+1. Agree the Person-to-Identity account mapping, including whether an account
+   can exist without a Person, the sign-in identifier, scoped role
+   representation and unit authorization with the backend owner.
 2. Confirm how floor 4 and unit 4B are represented in the first slice and
    whether Floor belongs in its first migration.
 3. Agree the split and ownership of domain seed and Identity-created accounts.
@@ -131,6 +142,8 @@ retention periods and constraints remain to be specified and tested.
    outside EF Core and changes to related data in a versioned representation.
 6. Expand the dictionary and diagram for every module, agree field purposes and
    retention, then review the model and DB-C02 evidence with the team.
+7. Agree the session-record design and immediate cross-replica revocation
+   strategy with the backend owner, including how it will be tested.
 
 ## AI assistance
 
