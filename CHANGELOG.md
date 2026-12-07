@@ -4,4 +4,33 @@ All notable changes to this project will be documented here.
 
 ## Unreleased
 
+### Planned v0.1.0 - documentation and governance baseline
+
+This entry prepares release notes; it does not establish that a release PR,
+version tag, or GitHub Release has been created. This baseline does not include
+a runnable application.
+
 - Created the initial repository governance and documentation scaffold.
+- Imported the canonical v1.4 capstone working specification, requirement index,
+  source provenance, and repository requirements routing.
+- Added the team decision register, a draft Team Charter with package ownership
+  and release-captain proposals, and the weekly release PR template.
+- Accepted the Minimal APIs style ADR and added initial API conventions.
+- Added proposed ADRs for application module boundaries, the frontend framework,
+  authentication and authorization, caching, jobs/outbox/real-time push, and
+  hosting/deployment. Merged proposals are not automatically accepted decisions.
+- Added GitHub-native work-item update and effort-logging skills with evidence
+  and human-confirmation safeguards.
+- Prepared the [captain close-out and handover status note](docs/team/meetings/2026-12-07.md)
+  for the 30 November to 6 December captain period.
+
+### Known gaps
+
+- CI and the repository-history secret scan are deferred at the captain's
+  request, not reported as passing. History cleanliness remains unverified;
+  no authorized requirements exception is linked.
+- Application implementation, migrations/seed data, container images,
+  deployment, and runtime smoke evidence are not included.
+- Team Charter approval, the updated project plan, and remaining foundational
+  decisions are still outstanding. This release preparation does not certify
+  capstone release readiness or complete those work items.
