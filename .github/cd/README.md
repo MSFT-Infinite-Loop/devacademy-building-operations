@@ -51,3 +51,13 @@ Before using these workflows, configure:
 - `AZURE_SUBSCRIPTION_ID`
 
 in repository or organization secrets/variables, and create matching Azure federated credentials for this repository.
+
+Scope federated credentials to the intended workflow context (for example environment- or branch-scoped subjects) instead of broad repository-wide subjects.
+
+## Remaining release controls (follow-up work)
+
+This scaffold does **not** mean release controls are complete yet. Track and implement these explicitly:
+
+- **OPS-C07:** dependency/container vulnerability scanning and a fail gate for Critical/High findings before promotion.
+- **OPS-C08:** automated release tags/notes/records and evidence links from release runs.
+- **OPS-A06:** retained SBOM artifacts for every release (not just one-time generation).

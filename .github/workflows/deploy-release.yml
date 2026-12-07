@@ -23,10 +23,60 @@ concurrency:
 jobs:
   deploy-release:
     name: Build, migrate, deploy candidate, smoke-test, and promote Release
+    environment: release
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release inputs and select tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          APPROVED_RELEASE_PR: ${{ inputs.approved_release_pr }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${APPROVED_RELEASE_PR}" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Invalid approved_release_pr::Input must be a numeric pull-request number."
+            exit 1
+          fi
+
+          pr_state="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.state')"
+          pr_merged="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.merged')"
+          pr_base="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.base.ref')"
+
+          if [ "${pr_state}" != "closed" ] || [ "${pr_merged}" != "true" ]; then
+            echo "::error title=Release traceability check failed::PR #${APPROVED_RELEASE_PR} is not merged."
+            exit 1
+          fi
+
+          if [ "${pr_base}" != "main" ]; then
+            echo "::error title=Release traceability check failed::PR #${APPROVED_RELEASE_PR} does not target main."
+            exit 1
+          fi
+
+          git fetch origin main --depth=1
+          git fetch origin --tags --force
+
+          if ! git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}" >/dev/null; then
+            echo "::error title=Release tag not found::Tag ${RELEASE_TAG} does not exist in this repository."
+            exit 1
+          fi
+
+          tag_commit="$(git rev-list -n 1 "refs/tags/${RELEASE_TAG}")"
+          if ! git merge-base --is-ancestor "${tag_commit}" "origin/main"; then
+            echo "::error title=Release tag validation failed::Tag ${RELEASE_TAG} is not reachable from origin/main."
+            exit 1
+          fi
+
+          git checkout --detach "${tag_commit}"
+          echo "RELEASE_TAG_COMMIT=${tag_commit}" >> "$GITHUB_ENV"
+          echo "::notice title=Release source selected::Deploying tag ${RELEASE_TAG} (${tag_commit}) linked to merged PR #${APPROVED_RELEASE_PR}."
 
       - name: Load CD commands
         shell: bash
@@ -86,22 +136,22 @@ jobs:
           bash -lc "${RELEASE_SMOKE_TEST_COMMAND}"
 
       - name: Promote release traffic
-        if: steps.smoke.outcome == 'success'
+        if: ${{ success() && steps.smoke.outcome == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           bash -lc "${RELEASE_PROMOTE_COMMAND}"
 
       - name: Rollback release traffic
-        if: steps.smoke.outcome != 'success'
+        if: ${{ failure() || steps.smoke.outcome != 'success' }}
         shell: bash
         run: |
           set -euo pipefail
           bash -lc "${RELEASE_ROLLBACK_COMMAND}"
 
       - name: Fail workflow if smoke tests failed
-        if: steps.smoke.outcome != 'success'
+        if: ${{ failure() || steps.smoke.outcome != 'success' }}
         shell: bash
         run: |
-          echo "::error title=Release smoke tests failed::Rollback command executed. Inspect logs and fix-forward before retry."
+          echo "::error title=Release deployment failed::Rollback command executed after a deployment-stage failure or failed smoke test. Inspect logs and fix-forward before retry."
           exit 1
