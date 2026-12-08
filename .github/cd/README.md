@@ -8,7 +8,9 @@ These workflows implement the ADR-driven hosted delivery shape:
 - **scheduled advanced validation (load, DAST, chaos)**
 - **release SBOM generation step**
 
-All commands are placeholders in `.github/cd/commands.env` and fail clearly until configured.
+All commands are placeholders in `.github/cd/commands.env`.
+- `preview` and `release` workflows fail clearly until configured.
+- The PR-ephemeral scaffold emits a notice and skips deploy/teardown steps until its `PR_PREVIEW_*` commands are configured.
 
 ## Why these workflows exist
 
