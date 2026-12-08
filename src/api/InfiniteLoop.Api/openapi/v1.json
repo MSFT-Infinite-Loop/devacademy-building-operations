@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Infinite Loop Building Operations API",
-    "description": "Versioned contract for the web app. Errors are RFC 9457 ProblemDetails with a correlationId.",
+    "description": "Versioned contract for the web app. Errors are RFC 9457 ProblemDetails with a correlationId. The web app reaches the API on its own origin over HTTPS. Auth writes need a fresh antiforgery token: call GET /api/v1/auth/antiforgery, then send the XSRF-TOKEN cookie value as the X-XSRF-TOKEN header.",
     "version": "v1"
   },
   "paths": {
@@ -36,10 +36,228 @@
           }
         }
       }
+    },
+    "/api/v1/auth/antiforgery": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sets the antiforgery cookie and a script-readable XSRF-TOKEN cookie. Send its value as X-XSRF-TOKEN on the next auth write.",
+        "operationId": "GetAntiforgeryToken",
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-in": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Signs in with email and password and sets the session cookie.",
+        "operationId": "SignIn",
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "The XSRF-TOKEN cookie value from a fresh GET /api/v1/auth/antiforgery, fetched with the current session. Missing or invalid gives 400 (problem type antiforgery-invalid).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Ends the current session on the server. Other sessions of the same account keep working.",
+        "operationId": "SignOut",
+        "parameters": [
+          {
+            "name": "X-XSRF-TOKEN",
+            "in": "header",
+            "description": "The XSRF-TOKEN cookie value from a fresh GET /api/v1/auth/antiforgery, fetched with the current session. Missing or invalid gives 400 (problem type antiforgery-invalid).",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "The signed-in person with their roles and the scope of each role.",
+        "operationId": "GetMe",
+        "responses": {
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
     "schemas": {
+      "MeResponse": {
+        "required": [
+          "personId",
+          "displayName",
+          "roles"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleScopeDto"
+            }
+          }
+        }
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -82,6 +300,87 @@
           }
         }
       },
+      "RoleKind": {
+        "enum": [
+          "Administrator",
+          "BuildingManager",
+          "Resident",
+          "Technician"
+        ]
+      },
+      "RoleScopeDto": {
+        "required": [
+          "role",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/RoleKind"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ScopeDto"
+          }
+        }
+      },
+      "ScopeDto": {
+        "required": [
+          "type",
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ScopeKind"
+          },
+          "id": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ScopeKind": {
+        "enum": [
+          "Platform",
+          "Building",
+          "Unit"
+        ]
+      },
+      "SignInRequest": {
+        "required": [
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "email": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 0,
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SystemInfo": {
         "required": [
           "name",
@@ -97,11 +396,22 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "sessionCookie": {
+        "type": "apiKey",
+        "description": "HttpOnly, Secure, SameSite=Lax session cookie set by POST /api/v1/auth/sign-in. Browser code never reads it.",
+        "name": "__Host-session",
+        "in": "cookie"
+      }
     }
   },
   "tags": [
     {
       "name": "System"
+    },
+    {
+      "name": "Authentication"
     }
   ]
 }

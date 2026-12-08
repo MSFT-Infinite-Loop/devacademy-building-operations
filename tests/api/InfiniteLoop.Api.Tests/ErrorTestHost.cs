@@ -15,7 +15,7 @@ public sealed class ErrorTestModule : IApiModule
 {
     public void MapEndpoints(RouteGroupBuilder v1)
     {
-        var group = v1.MapGroup("/__test");
+        var group = v1.MapGroup("/__test").AllowAnonymous();
 
         group.MapGet("/conflict", IResult () => throw new DomainConflictException("The work order was changed by someone else."));
         group.MapGet("/rule", IResult () => throw new DomainRuleViolationException("A lease cannot overlap an existing lease."));
