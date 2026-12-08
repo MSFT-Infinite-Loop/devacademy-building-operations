@@ -48,6 +48,15 @@ public static class OpenApiExtensions
                     });
                 }
 
+                if (operation.Responses is { } responses && responses.TryGetValue("429", out var tooMany) && tooMany is OpenApiResponse tooManyResponse)
+                {
+                    tooManyResponse.Headers ??= new Dictionary<string, IOpenApiHeader>();
+                    tooManyResponse.Headers["Retry-After"] = new OpenApiHeader
+                    {
+                        Description = "Seconds to wait before trying again.",
+                        Schema = new OpenApiSchema { Type = JsonSchemaType.Integer },
+                    };
+                }
                 if (context.Description.HttpMethod == HttpMethods.Post && context.Description.RelativePath?.StartsWith("api/v1/auth/", StringComparison.Ordinal) == true)
                 {
                     operation.Parameters ??= [];

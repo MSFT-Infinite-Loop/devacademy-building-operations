@@ -11,6 +11,9 @@ public abstract class DomainException(string message) : Exception(message)
     public abstract string Title { get; }
 
     public abstract string ProblemType { get; }
+
+    /// <summary>Headers the client needs to act on the failure, for example <c>Retry-After</c>.</summary>
+    public virtual IReadOnlyDictionary<string, string> ResponseHeaders { get; } = new Dictionary<string, string>();
 }
 
 /// <summary>The request conflicts with the current state of the resource (HTTP 409).</summary>

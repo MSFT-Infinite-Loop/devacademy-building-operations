@@ -1,6 +1,7 @@
 using InfiniteLoop.Api.Infrastructure;
 using InfiniteLoop.Api.Infrastructure.Correlation;
 using InfiniteLoop.Api.Infrastructure.Errors;
+using InfiniteLoop.Api.Modules.Access;
 using InfiniteLoop.Api.Modules.Auth;
 using InfiniteLoop.Api.Modules.System;
 using InfiniteLoop.Api.Persistence;
@@ -24,8 +25,10 @@ public static class ApiHost
         builder.Services.AddApiOpenApi();
         builder.Services.AddApiPersistence();
         builder.Services.AddApiAuth();
+        builder.Services.AddApiAccess();
         builder.Services.AddSingleton<IApiModule, SystemModule>();
         builder.Services.AddSingleton<IApiModule, AuthModule>();
+        builder.Services.AddSingleton<IApiModule, AccessModule>();
 
         return builder;
     }

@@ -21,15 +21,18 @@ The API is also published without the proxy on `http://127.0.0.1:5080` for healt
 
 PostgreSQL uses trust authentication and is reachable only from this machine, so the repository holds no database credentials.
 
-## Seeded account (local only)
+## Seeded accounts (local only)
 
-| | |
-|---|---|
-| Person | Ana Demo, Resident, unit 4B at Aurora Residence (an active lease) |
-| Email | `ana.demo@example.test` |
-| Password | `ana-demo-local-only` (set in `compose.yaml`, synthetic data, never reuse it elsewhere) |
+All four share one password, `ana-demo-local-only` (set in `compose.yaml`; synthetic data, never reuse it elsewhere). The name is a leftover from when only Ana existed and may be renamed later.
 
-Only this Resident is seeded so far. The other three personas arrive with the role endpoints.
+| Email | Person | Role and scope |
+|---|---|---|
+| `ana.demo@example.test` | Ana Demo | Resident, unit 4B at Aurora Residence (an active lease) |
+| `mihai.demo@example.test` | Mihai Demo | Building Manager, Aurora Residence and Meridian Court |
+| `ioana.demo@example.test` | Ioana Demo | Technician, Aurora Residence |
+| `radu.demo@example.test` | Radu Demo | Administrator, whole platform |
+
+Data: buildings Aurora Residence and Meridian Court, units 4A and 4B (Aurora) and 1A and 1B (Meridian), and Ana's lease on 4B. Only Ana has a lease. Re-running the migrate step adds anything missing and changes nothing else, so an existing local database gets the new accounts when you restart the stack.
 
 ## Calling the auth endpoints from the browser
 
@@ -39,6 +42,20 @@ All paths are relative to `https://localhost:8443`. The browser calls the API di
 2. `POST /api/v1/auth/sign-in` with `{ "email", "password" }` and the header `X-XSRF-TOKEN: <XSRF-TOKEN cookie value>`. Returns `204` and sets the `HttpOnly` session cookie `__Host-session`. No token appears in the body.
 3. `GET /api/v1/me` returns `{ personId, displayName, roles: [{ role, scope: { type, id, name } }] }`. For Ana: role `Resident`, scope type `Unit`, name `4B`.
 4. Before **sign-out**, call `GET /api/v1/auth/antiforgery` again **with the session cookie**, because a token fetched before sign-in is not valid for the signed-in identity. Then `POST /api/v1/auth/sign-out` with the new `X-XSRF-TOKEN`. Returns `204` and ends only that session.
+
+### Role endpoints
+
+Each needs a signed-in user with that role, otherwise `401` (no session) or `403` (wrong role). Lists use the conventions' envelope `{ items, page, pageSize, totalCount }` with `page` (from 1) and `pageSize` (default 25, maximum 100) query parameters.
+
+| Endpoint | Role | Returns |
+|---|---|---|
+| `GET /api/v1/admin/overview` | Administrator | `{ buildings, units, accounts }` counts |
+| `GET /api/v1/manager/buildings` | Building Manager | Assigned buildings `{ id, name }` |
+| `GET /api/v1/resident/units` | Resident | Units with a lease in effect on which they are a tenant `{ id, number, type, buildingId }` |
+| `GET /api/v1/technician/assignments` | Technician | `{ buildings: [...], workOrders: [] }` (work orders do not exist yet) |
+| `GET /api/v1/units/{unitId}` | role and relationship | The unit, or `403` for a caller with no unit role (a Technician), or `404` for a unit the caller has no relationship to **or that does not exist** |
+
+A lease is **in effect** when it is Active and today (UTC) is on or between its start and end dates; no end date means open-ended. A former tenant's retained lease record grants nothing, and neither does a Resident role assignment on its own.
 
 For server-rendered pages, the Next.js server forwards the user's `Cookie` header to `/api/v1/me` and does not cache the response (every `/api` response is `Cache-Control: no-store`).
 
@@ -52,6 +69,7 @@ All errors are ProblemDetails with a `correlationId`. The `type` field is a stab
 | 400 | `https-required` | The request did not arrive over HTTPS. |
 | 400 | (validation) | Body missing or malformed, with an `errors` map by field. |
 | 401 | `sign-in-failed` | Wrong password, unknown email, locked or inactive account. One generic answer for all of them. |
+| 429 | `rate-limited` | Too many sign-in attempts. The `Retry-After` header gives the seconds to wait. Limits: 5 per minute for one address and account, 20 per minute for one address, each counted per API replica. |
 | 401 | (default) | No valid session, including a signed-out, expired or deactivated one. |
 
 `antiforgery-invalid` is a working name until the `type` convention in `docs/architecture/api-conventions.md` is decided.
@@ -82,10 +100,12 @@ Implement `IApiModule`, map your own `MapGroup` under the `/api/v1` group, and r
 ## Provisional, to confirm
 
 - **Database schema and names:** provisional, for the database owner to review (database ADR, #29; data model v0, #39). No naming convention is set yet, so the tables use EF Core's defaults. Keys are `Guid` (UUIDv7 for new rows).
+- **Sign-in limits (5 and 20 per minute), the in-effect rule's UTC date and end-date boundary, and the name of the second building** (`Meridian Court` is a placeholder; PX-08 only asks for two buildings).
+- **Resident unit scope:** Ana's role assignment is stored with scope unit 4B, but access comes from her lease. Whether a Resident assignment should carry a unit scope at all is an open question on the data model (#39).
 - **Session and password values:** an 8-hour absolute session lifetime, a 12-character minimum password and the lockout numbers above are placeholders for the team to confirm in the authentication ADR.
 - **`antiforgery-invalid`** as a problem type name (see above).
 - The first migration was created before any shared database existed and may be regenerated until the schema is reviewed.
 
 ## Not built yet
 
-Rate limiting on sign-in (the `429` case), the other three seeded personas and their role endpoints, the unit endpoints and the in-effect-lease rule, ETag and `Idempotency-Key` handling, and password reset.
+Ownership and household access to units (only leases so far), a shared rate limiter across replicas, the account-lockout and rate-limit metrics for the BE-A06 dashboard, ETag and `Idempotency-Key` handling, and password reset.

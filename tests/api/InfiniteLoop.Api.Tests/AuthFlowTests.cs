@@ -250,24 +250,44 @@ public class AuthFlowTests(ApiFactory factory) : IClassFixture<ApiFactory>
     [Fact]
     public async Task The_seed_can_run_again_without_changing_anything()
     {
-        async Task<(int People, int Accounts, int Roles, int Leases, int Buildings)> CountAsync()
+        async Task<int[]> CountAsync()
         {
             await using var scope = factory.Services.CreateAsyncScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            return (
-                await db.People.CountAsync(p => p.Id == SeedIds.PersonAna),
-                await db.Users.CountAsync(u => u.Email == SeedIds.AnaEmail),
-                await db.RoleAssignments.CountAsync(r => r.Id == SeedIds.RoleAssignmentAna),
-                await db.Leases.CountAsync(l => l.Id == SeedIds.LeaseUnit4B),
-                await db.Buildings.CountAsync(b => b.Id == SeedIds.AuroraResidence));
+            return
+            [
+                await db.People.CountAsync(),
+                await db.Users.CountAsync(),
+                await db.RoleAssignments.CountAsync(),
+                await db.Buildings.CountAsync(),
+                await db.Units.CountAsync(),
+                await db.Leases.CountAsync(),
+                await db.LeaseTenants.CountAsync(),
+            ];
         }
 
         var before = await CountAsync();
         await factory.Services.MigrateDatabaseAsync(seed: true);
         var after = await CountAsync();
 
-        Assert.Equal((1, 1, 1, 1, 1), before);
         Assert.Equal(before, after);
+
+        // Other tests in this class add their own accounts, so the seeded rows are counted by their identifiers.
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Guid[] people = [SeedIds.PersonAna, SeedIds.PersonRadu, SeedIds.PersonMihai, SeedIds.PersonIoana];
+        string[] emails = [SeedIds.AnaEmail, SeedIds.RaduEmail, SeedIds.MihaiEmail, SeedIds.IoanaEmail];
+        Guid[] assignments =
+        [
+            SeedIds.RoleAssignmentAna, SeedIds.RoleAssignmentRadu, SeedIds.RoleAssignmentMihaiAurora,
+            SeedIds.RoleAssignmentMihaiMeridian, SeedIds.RoleAssignmentIoana,
+        ];
+        Assert.Equal(4, await db.People.CountAsync(p => people.Contains(p.Id)));
+        Assert.Equal(4, await db.Users.CountAsync(u => emails.Contains(u.Email!)));
+        Assert.Equal(5, await db.RoleAssignments.CountAsync(r => assignments.Contains(r.Id)));
+        Assert.Equal(2, await db.Buildings.CountAsync());
+        Assert.Equal(4, await db.Units.CountAsync());
+        Assert.Equal(1, await db.Leases.CountAsync(l => l.Id == SeedIds.LeaseUnit4B));
     }
 
     [Fact]

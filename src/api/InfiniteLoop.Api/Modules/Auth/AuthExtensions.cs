@@ -28,6 +28,11 @@ public static class AuthExtensions
     public static IServiceCollection AddApiAuth(this IServiceCollection services)
     {
         services.AddOptions<SessionOptions>().BindConfiguration(SessionOptions.SectionName);
+        services.AddOptions<SignInRateLimitOptions>()
+            .BindConfiguration(SignInRateLimitOptions.SectionName)
+            .Validate(o => o.PairPermitLimit > 0 && o.AddressPermitLimit > 0 && o.Window > TimeSpan.Zero, "Sign-in rate limits and window must be positive.")
+            .ValidateOnStart();
+        services.AddSingleton<SignInRateLimiter>();
 
         services.AddIdentityCore<Account>(options =>
             {

@@ -36,6 +36,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:Default", database.ConnectionString);
         builder.UseSetting("Seed:DemoAccounts:Enabled", "true");
         builder.UseSetting("Seed:DemoAccounts:Password", TestAccounts.Password);
+        // Generous by default, so the many sign-ins in other tests are not limited; the 429 tests use RateLimitedApiFactory.
+        builder.UseSetting("Auth:RateLimit:SignIn:PairPermitLimit", "10000");
+        builder.UseSetting("Auth:RateLimit:SignIn:AddressPermitLimit", "10000");
     }
 
     protected override IHost CreateHost(IHostBuilder builder)
@@ -66,5 +69,16 @@ public sealed class ReplicaFactory : ApiFactory
     internal ReplicaFactory(TestDatabase shared)
         : base(shared)
     {
+    }
+}
+
+/// <summary>Strict sign-in limits (3 per account and 8 per address per minute), one fresh instance per test because the counters live in the process.</summary>
+public sealed class RateLimitedApiFactory : ApiFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseSetting("Auth:RateLimit:SignIn:PairPermitLimit", "3");
+        builder.UseSetting("Auth:RateLimit:SignIn:AddressPermitLimit", "8");
     }
 }

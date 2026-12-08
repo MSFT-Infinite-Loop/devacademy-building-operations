@@ -51,7 +51,8 @@ public sealed class AuthModule : IApiModule
             .WithSummary("Signs in with email and password and sets the session cookie.")
             .AllowAnonymous()
             .ProducesProblem(StatusCodes.Status400BadRequest)
-            .ProducesProblem(StatusCodes.Status401Unauthorized);
+            .ProducesProblem(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         auth.MapPost("/sign-out", SignOut)
             .WithName("SignOut")
@@ -88,11 +89,24 @@ public sealed class AuthModule : IApiModule
         IAntiforgery antiforgery,
         UserManager<Account> users,
         SignInManager<Account> signInManager,
+        SignInRateLimiter limiter,
         AppDbContext db,
         TimeProvider clock,
         IOptions<SessionOptions> sessionOptions)
     {
+        // The address limit comes first so a flood of bad requests is stopped before any other work.
+        var address = http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (limiter.TryAcquireAddress(address) is { } addressWait)
+        {
+            throw new TooManyRequestsException(addressWait);
+        }
+
         await EnsureAntiforgeryAsync(http, antiforgery);
+
+        if (limiter.TryAcquirePair(address, request.Email!) is { } pairWait)
+        {
+            throw new TooManyRequestsException(pairWait);
+        }
 
         var account = await users.FindByEmailAsync(request.Email!);
         if (account is null)

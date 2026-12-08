@@ -14,6 +14,10 @@ internal sealed partial class DomainExceptionHandler(IProblemDetailsService prob
 
         LogRejected(domain.StatusCode, domain.ProblemType);
         httpContext.Response.StatusCode = domain.StatusCode;
+        foreach (var (name, value) in domain.ResponseHeaders)
+        {
+            httpContext.Response.Headers[name] = value;
+        }
 
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
