@@ -1,0 +1,10 @@
+title = "DevAcademy Building Operations gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "devacademy-seeded-secret-canary"
+description = "Synthetic secret canary used by CI self-test for issue #17."
+regex = '''DEVACADEMY_TEST_SECRET_[A-F0-9]{32}'''
+tags = ["devacademy", "test", "canary"]
