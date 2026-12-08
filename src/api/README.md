@@ -2,36 +2,89 @@
 
 ASP.NET Core on .NET 10. The solution file is `InfiniteLoop.slnx` at the repository root.
 
-## Run
+## Run the stack
 
-- Whole stack (API, PostgreSQL 16, Valkey 8.1): `podman compose up -d --build` from the repository root. Stop it with `podman compose down -v`. The API image is built from `infra/api.Dockerfile`.
-- API only: `dotnet run --project src/api/InfiniteLoop.Api`
-- Tests: `dotnet test`
+```
+podman compose up -d --build
+```
 
-Everything listens on `127.0.0.1:5080`. The local PostgreSQL uses trust authentication and is reachable only from the local machine, so the repository holds no credentials.
+This starts PostgreSQL 16, Valkey 8.1, a one-shot `migrate` step (applies the migrations and seeds the synthetic data, then exits), the API, and a Caddy proxy that gives the browser **one local HTTPS origin: `https://localhost:8443`**.
 
-| Path | Purpose |
+- `/api/*` goes to the API. Everything else goes to the Next.js dev server on the host (`npm run dev` in `src/web`, port 3000). Set `WEB_UPSTREAM` to change that.
+- The browser must use `https://localhost:8443`. The auth cookies are `Secure` and the auth endpoints refuse plain HTTP (`400`, problem type `https-required`).
+- Caddy signs the certificate with its own local CA, so the browser warns until you trust it:
+  `podman cp infinite-loop-edge-1:/data/caddy/pki/authorities/local/root.crt .` and import that file as a trusted root. Or accept the warning once for local work.
+- Stop it with `podman compose down -v`.
+
+The API is also published without the proxy on `http://127.0.0.1:5080` for health checks. Sign-in does not work there, because it is not HTTPS.
+
+PostgreSQL uses trust authentication and is reachable only from this machine, so the repository holds no database credentials.
+
+## Seeded account (local only)
+
+| | |
 |---|---|
-| `GET /health/live` and `/health/ready` | Liveness and readiness (anonymous) |
-| `GET /api/v1/system/info` | API name and build version, for smoke checks (anonymous) |
-| `GET /openapi/v1.json` | OpenAPI document, Development only (the compose stack runs in Development) |
+| Person | Ana Demo, Resident, unit 4B at Aurora Residence (an active lease) |
+| Email | `ana.demo@example.test` |
+| Password | `ana-demo-local-only` (set in `compose.yaml`, synthetic data, never reuse it elsewhere) |
+
+Only this Resident is seeded so far. The other three personas arrive with the role endpoints.
+
+## Calling the auth endpoints from the browser
+
+All paths are relative to `https://localhost:8443`. The browser calls the API directly; there is no Next.js relay.
+
+1. `GET /api/v1/auth/antiforgery` sets an `HttpOnly` antiforgery cookie and a script-readable `XSRF-TOKEN` cookie. Returns `204`.
+2. `POST /api/v1/auth/sign-in` with `{ "email", "password" }` and the header `X-XSRF-TOKEN: <XSRF-TOKEN cookie value>`. Returns `204` and sets the `HttpOnly` session cookie `__Host-session`. No token appears in the body.
+3. `GET /api/v1/me` returns `{ personId, displayName, roles: [{ role, scope: { type, id, name } }] }`. For Ana: role `Resident`, scope type `Unit`, name `4B`.
+4. Before **sign-out**, call `GET /api/v1/auth/antiforgery` again **with the session cookie**, because a token fetched before sign-in is not valid for the signed-in identity. Then `POST /api/v1/auth/sign-out` with the new `X-XSRF-TOKEN`. Returns `204` and ends only that session.
+
+For server-rendered pages, the Next.js server forwards the user's `Cookie` header to `/api/v1/me` and does not cache the response (every `/api` response is `Cache-Control: no-store`).
+
+### Errors
+
+All errors are ProblemDetails with a `correlationId`. The `type` field is a stable short identifier for these cases:
+
+| Status | `type` | Meaning |
+|---|---|---|
+| 400 | `antiforgery-invalid` | Token missing or invalid on sign-in or sign-out. No session is started or ended. Fetch a fresh token and retry. |
+| 400 | `https-required` | The request did not arrive over HTTPS. |
+| 400 | (validation) | Body missing or malformed, with an `errors` map by field. |
+| 401 | `sign-in-failed` | Wrong password, unknown email, locked or inactive account. One generic answer for all of them. |
+| 401 | (default) | No valid session, including a signed-out, expired or deactivated one. |
+
+`antiforgery-invalid` is a working name until the `type` convention in `docs/architecture/api-conventions.md` is decided.
 
 ## Contract
 
-`src/api/InfiniteLoop.Api/openapi/v1.json` is regenerated on every build and committed with the code. It is the contract a typed client is built from, so a contract change shows up in the diff of that file.
+`src/api/InfiniteLoop.Api/openapi/v1.json` is regenerated on every build and committed with the code. It declares the `sessionCookie` security scheme, marks which operations need it, and lists the `X-XSRF-TOKEN` header on the two auth writes. Enums are PascalCase strings. A contract change shows up in the diff of that file.
 
-## Conventions in place
+## Develop and test
 
-These implement the API style ADR and `docs/architecture/api-conventions.md`.
+- API only: `dotnet run --project src/api/InfiniteLoop.Api` (Development; uses the PostgreSQL from `podman compose up -d db`). Apply the schema and seed first: set the environment variables `ASPNETCORE_ENVIRONMENT=Development`, `Seed__DemoAccounts__Enabled=true` and `Seed__DemoAccounts__Password` (any password of 12 or more characters), then run `dotnet run --project src/api/InfiniteLoop.Api -- migrate --seed`.
+- Tests: `dotnet test`. They use a real PostgreSQL and create and drop a throwaway database per test class, so start the database first (`podman compose up -d db`). CI points `TEST_POSTGRES_ADMIN` at its own PostgreSQL service.
+- New migration: `dotnet tool restore`, then `dotnet tool run dotnet-ef migrations add <Name> --project src/api/InfiniteLoop.Api --output-dir Persistence/Migrations`.
 
-- Every failure is RFC 9457 ProblemDetails with a `correlationId`, in every environment. Throw `DomainConflictException` (409) or `DomainRuleViolationException` (422) for business-rule failures; their messages are returned to the caller, so keep them safe.
-- `X-Correlation-Id` is accepted or generated, returned on every response, and added to the JSON logs.
-- Every `/api` response is `Cache-Control: no-store` unless the endpoint calls `.AllowCaching()`.
+## How it fits together
+
+- **Persistence:** EF Core and Npgsql on PostgreSQL. Migrations live in `Persistence/Migrations` and are applied by the one-shot `migrate` command, never at API startup.
+- **Sign-in:** ASP.NET Core Identity (`Account`, with a required, unique `PersonId` to `Person`). Failed sign-ins count towards a lockout of 5 attempts for 5 minutes.
+- **Sessions:** each sign-in writes a `UserSession` row, and the cookie carries its id. Every request checks that the row exists, is not revoked or expired, and that the account is active. There is no cache, so sign-out and deactivation take effect on every API replica at once. Cookie encryption keys are stored in the database for the same reason.
+- **Deny by default:** every endpoint under `/api/v1` needs a signed-in user unless it calls `.AllowAnonymous()`. A test lists the anonymous endpoints, so adding one is a visible change.
+- **Forwarded headers:** `X-Forwarded-For` and `X-Forwarded-Proto` are trusted only from loopback and from the networks in `ForwardedHeaders:KnownNetworks`. Compose trusts the private ranges of its own network.
+- ProblemDetails, `X-Correlation-Id` and `Cache-Control: no-store` follow the API style ADR and `docs/architecture/api-conventions.md`. Throw `DomainConflictException` (409) or `DomainRuleViolationException` (422) for business-rule failures; their messages are returned to the caller, so keep them safe.
 
 ## Adding a module
 
 Implement `IApiModule`, map your own `MapGroup` under the `/api/v1` group, and register it in `ApiHost.AddApiServices` with `AddSingleton<IApiModule, YourModule>()`.
 
-## Status
+## Provisional, to confirm
 
-This is a foundation, not the walking skeleton. Authentication, authorization, persistence, rate limiting, ETag and `Idempotency-Key` handling are not built yet and wait for the matching ADRs.
+- **Database schema and names:** provisional, for the database owner to review (database ADR, #29; data model v0, #39). No naming convention is set yet, so the tables use EF Core's defaults. Keys are `Guid` (UUIDv7 for new rows).
+- **Session and password values:** an 8-hour absolute session lifetime, a 12-character minimum password and the lockout numbers above are placeholders for the team to confirm in the authentication ADR.
+- **`antiforgery-invalid`** as a problem type name (see above).
+- The first migration was created before any shared database existed and may be regenerated until the schema is reviewed.
+
+## Not built yet
+
+Rate limiting on sign-in (the `429` case), the other three seeded personas and their role endpoints, the unit endpoints and the in-effect-lease rule, ETag and `Idempotency-Key` handling, and password reset.

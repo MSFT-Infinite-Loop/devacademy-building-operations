@@ -1,0 +1,20 @@
+# Local single HTTPS origin: https://localhost:8443
+#   /api/*       -> the API container
+#   everything   -> the Next.js dev server running on the host (npm run dev, port 3000)
+# Caddy sets X-Forwarded-Proto and X-Forwarded-For, which the API trusts only from the compose network.
+# The certificate comes from Caddy's own local CA, so the browser shows a warning until you trust it
+# (see src/api/README.md).
+{
+	local_certs
+	auto_https disable_redirects
+}
+
+localhost:8443 {
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy {$WEB_UPSTREAM:host.containers.internal:3000}
+	}
+}

@@ -1,7 +1,8 @@
 name: infinite-loop
 
 # Local development stack. PostgreSQL uses trust authentication and every port is bound to
-# 127.0.0.1, so no credential is stored in the repository. Hosted environments use real secrets.
+# 127.0.0.1, so no database credential is stored in the repository. Hosted environments use real secrets.
+# The one value below that looks like a password is the demo account's, for synthetic local data only.
 
 services:
   db:
@@ -30,12 +31,33 @@ services:
       timeout: 3s
       retries: 10
 
+  # One-shot: applies the migrations and seeds the synthetic data, then exits. The API waits for it.
+  migrate:
+    build:
+      context: .
+      dockerfile: infra/api.Dockerfile
+    command: ["migrate", "--seed"]
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=app;Username=app"
+      Seed__DemoAccounts__Enabled: "true"
+      # Local demo only (the Resident, Ana). Never reuse this value outside a local stack.
+      Seed__DemoAccounts__Password: "ana-demo-local-only"
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     build:
       context: .
       dockerfile: infra/api.Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=app;Username=app"
+      # Trust forwarded headers from the proxy on the compose network (private ranges), nothing else.
+      ForwardedHeaders__KnownNetworks__0: "10.0.0.0/8"
+      ForwardedHeaders__KnownNetworks__1: "172.16.0.0/12"
+      ForwardedHeaders__KnownNetworks__2: "192.168.0.0/16"
     ports:
       - "127.0.0.1:5080:8080"
     depends_on:
@@ -43,6 +65,20 @@ services:
         condition: service_healthy
       cache:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # The single local HTTPS origin: https://localhost:8443 (see infra/Caddyfile).
+  edge:
+    image: docker.io/library/caddy:2-alpine
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge-data:/data
+    ports:
+      - "127.0.0.1:8443:8443"
+    depends_on:
+      - api
 
 volumes:
   db-data:
+  edge-data:
