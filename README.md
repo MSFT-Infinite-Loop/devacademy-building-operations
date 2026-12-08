@@ -1,12 +1,14 @@
 # DevAcademy Building Operations
 
-Private monorepo for the DevAcademy 2026-2027 Building Operations Platform capstone.
+Public monorepo for the DevAcademy 2026-2027 Building Operations Platform capstone.
+
+Public visibility follows the approved exception to the private-repository clauses of GIT-01 and OPS-C01 recorded in [decision D-35](docs/team/decision-register.md#d-35-public-repository-exception). Branch protection, CODEOWNERS, CI, and security evidence still require implementation and verification; public visibility does not approve the Team Charter or other open decisions.
 
 ## Status
 
 This repository is in pre-inception setup.
 
-- Team: Carlos Natera, Didier Gbenou, and Petar Ivanov (provisional until the Team Charter is approved)
+- Team: Carlos Natera, Didier Gbenou, Petar Ivanov, and George Neagoe (provisional until the Team Charter is approved)
 - Repository workflow: GitHub-first proposal, pending team confirmation
 - Package ownership: TBD
 - Advanced packages: TBD
@@ -50,9 +52,9 @@ The requirements prescribe short-lived branches into `preview`, followed by week
 
 ## Requirements material
 
-A colleague-provided derived requirements pack has been reviewed locally and its validator passes all 234 indexed requirement rows. It has not been added to this repository because:
+The canonical repository working specification is in [`docs/capstone-spec/`](docs/capstone-spec/README.md).
 
-- the official source remains authoritative;
-- the pack contains team-specific state that needs updating;
-- inclusion of the derived internal summary should be confirmed with the team and jury;
-- personal contact details must be reviewed before import.
+- The official DevAcademy requirements remain the conflict-resolution authority.
+- [`docs/capstone-spec/PROVENANCE.md`](docs/capstone-spec/PROVENANCE.md) records source version, authorship and repository adaptations.
+- [`docs/team/decision-register.md`](docs/team/decision-register.md) records live team choices and unresolved decisions.
+- Requirement IDs, levels and scopes must remain traceable in issues, specifications, ADRs and pull requests.
