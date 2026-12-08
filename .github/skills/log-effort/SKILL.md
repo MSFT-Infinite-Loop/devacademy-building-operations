@@ -108,7 +108,17 @@ Use the same ledger calculation with no proposed comment. If the field already m
 
 ## Correction procedure
 
-Never edit or delete an earlier effort comment. Verify the corrected facts and authorization as in `record`, and target the current effective comment on the same issue.
+Never edit or delete an earlier effort comment. Target the current effective
+comment on the same issue and verify authorization and corrected facts under
+the effort policy. For a zero-hour retraction, verify the reason and evidence
+for removing the erroneous record rather than asserting positive work on its
+original issue.
+
+New entries require positive hours. A correction may use zero only to retract
+an erroneous entry, with a verified reason and supporting evidence; negative
+hours are invalid. A retraction stays on the original leaf issue, preserves
+the history, and contributes no hours. Do not automatically transfer its hours
+to another issue.
 
 Add a correction using this shape:
 
@@ -129,7 +139,7 @@ Add a correction using this shape:
 | Eligibility | Eligible, Excluded - pre-kick-off, or provisional reason |
 ```
 
-Include the `Recorded by` row for delegated corrections as for entries. Use the same ledger calculation with this correction included once, then follow **Apply and verify**.
+Include the `Recorded by` row for delegated corrections as for entries. Use the same ledger calculation with this correction included once, including duplicate checks on the resulting positive active records before any write, then follow **Apply and verify**.
 
 ## Output
 
