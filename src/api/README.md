@@ -10,7 +10,8 @@ podman compose up -d --build
 
 This starts PostgreSQL 16, Valkey 8.1, a one-shot `migrate` step (applies the migrations and seeds the synthetic data, then exits), the API, and a Caddy proxy that gives the browser **one local HTTPS origin: `https://localhost:8443`**.
 
-- `/api/*` goes to the API. Everything else goes to the Next.js dev server on the host (`npm run dev` in `src/web`, port 3000). Set `WEB_UPSTREAM` to change that.
+- `/api/*` goes to the API. Everything else goes to the Next.js dev server on the host (port 3000).
+- The proxy runs in a container, so the dev server must be reachable from it. `npm run dev` binds to `127.0.0.1` only, which the container cannot reach. Start Next with `npx next dev --hostname 0.0.0.0 --port 3000` in `src/web`, and if `host.containers.internal` is refused on your machine (it was on one Windows Podman setup), set `WEB_UPSTREAM` to your machine's IP before `podman compose up -d`, for example `WEB_UPSTREAM=10.0.0.5:3000`. Binding to `0.0.0.0` exposes the dev server to your network, so use it on a trusted network only.
 - The browser must use `https://localhost:8443`. The auth cookies are `Secure` and the auth endpoints refuse plain HTTP (`400`, problem type `https-required`).
 - Caddy signs the certificate with its own local CA, so the browser warns until you trust it:
   `podman cp infinite-loop-edge-1:/data/caddy/pki/authorities/local/root.crt .` and import that file as a trusted root. Or accept the warning once for local work.

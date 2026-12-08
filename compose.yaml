@@ -71,6 +71,10 @@ services:
   # The single local HTTPS origin: https://localhost:8443 (see infra/Caddyfile).
   edge:
     image: docker.io/library/caddy:2-alpine
+    environment:
+      # Where the Next.js dev server runs on the host. If this address is refused, set WEB_UPSTREAM to your
+      # machine's IP, for example WEB_UPSTREAM=10.0.0.5:3000, and start Next with --hostname 0.0.0.0.
+      WEB_UPSTREAM: ${WEB_UPSTREAM:-host.containers.internal:3000}
     volumes:
       - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
       - edge-data:/data
