@@ -15,6 +15,12 @@ public enum ScopeKind
     Platform,
     Building,
     Unit,
+
+    /// <summary>
+    /// Stored for a Resident: the units come from the person's current lease, ownership or household records, never from the assignment.
+    /// It is not returned by the API; <c>/me</c> lists the derived units as <see cref="Unit"/> scopes.
+    /// </summary>
+    Derived,
 }
 
 public enum LeaseState
@@ -22,6 +28,8 @@ public enum LeaseState
     Draft,
     Active,
     Ended,
+    Cancelled,
+    Terminated,
 }
 
 /// <summary>Identity and contact data, kept apart from sign-in so a person can exist without an account (M1-03).</summary>

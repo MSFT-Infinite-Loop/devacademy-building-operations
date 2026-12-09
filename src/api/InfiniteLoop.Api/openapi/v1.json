@@ -924,7 +924,8 @@
         "enum": [
           "Platform",
           "Building",
-          "Unit"
+          "Unit",
+          "Derived"
         ]
       },
       "SignInRequest": {

@@ -48,7 +48,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         });
         modelBuilder.Entity<IdentityUserClaim<Guid>>().ToTable("AccountClaims");
         modelBuilder.Entity<IdentityUserLogin<Guid>>().ToTable("AccountLogins");
-        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("AccountTokens");
+        modelBuilder.Entity<IdentityUserToken<Guid>>().ToTable("AccountTokens");
 
         modelBuilder.Entity<Person>(person =>
         {
@@ -61,7 +61,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             assignment.ToTable("RoleAssignments", table => table.HasCheckConstraint(
                 "CK_RoleAssignments_Scope",
-                "(\"ScopeType\" = 'Platform' AND \"ScopeId\" IS NULL) OR (\"ScopeType\" <> 'Platform' AND \"ScopeId\" IS NOT NULL)"));
+                "(\"ScopeType\" IN ('Platform', 'Derived') AND \"ScopeId\" IS NULL) OR (\"ScopeType\" IN ('Building', 'Unit') AND \"ScopeId\" IS NOT NULL)"));
             assignment.Property(a => a.Id).ValueGeneratedNever();
             assignment.Property(a => a.Role).HasConversion<string>().HasMaxLength(30);
             assignment.Property(a => a.ScopeType).HasConversion<string>().HasMaxLength(30);

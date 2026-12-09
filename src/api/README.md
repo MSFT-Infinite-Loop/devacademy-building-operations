@@ -32,7 +32,7 @@ All four share one password, `ana-demo-local-only` (set in `compose.yaml`; synth
 | `ioana.demo@example.test` | Ioana Demo | Technician, Aurora Residence |
 | `radu.demo@example.test` | Radu Demo | Administrator, whole platform |
 
-Data: buildings Aurora Residence and Meridian Court, units 4A and 4B (Aurora) and 1A and 1B (Meridian), and Ana's lease on 4B. Only Ana has a lease. Re-running the migrate step adds anything missing and changes nothing else, so an existing local database gets the new accounts when you restart the stack.
+Ana's unit comes from her lease, not from her role assignment. Data: buildings Aurora Residence and Meridian Court, units 4A and 4B (Aurora) and 1A and 1B (Meridian), and Ana's lease on 4B. Only Ana has a lease. Re-running the migrate step adds anything missing and changes nothing else, so an existing local database gets the new accounts when you restart the stack.
 
 ## Calling the auth endpoints from the browser
 
@@ -55,7 +55,9 @@ Each needs a signed-in user with that role, otherwise `401` (no session) or `403
 | `GET /api/v1/technician/assignments` | Technician | `{ buildings: [...], workOrders: [] }` (work orders do not exist yet) |
 | `GET /api/v1/units/{unitId}` | role and relationship | The unit, or `403` for a caller with no unit role (a Technician), or `404` for a unit the caller has no relationship to **or that does not exist** |
 
-A lease is **in effect** when it is Active and today (UTC) is on or between its start and end dates; no end date means open-ended. A former tenant's retained lease record grants nothing, and neither does a Resident role assignment on its own.
+A lease is **in effect** on a date when it is Active or Terminated, the date is on or after its start, and the date is before its end (periods are half-open: start included, end excluded; no end date means open-ended). For a Terminated lease the end date holds the termination's effective date. Draft, Cancelled and Ended leases never grant access. This is the database owner's rule from the data model (#39).
+
+A Resident's units come **only** from leases like this (ownership and household records will join them later). A Resident role assignment stores no unit and grants no access on its own, so a former tenant's retained lease record grants nothing either. `GET /api/v1/me` lists one `Resident` entry per unit the person currently has access to, and none when they have none.
 
 For server-rendered pages, the Next.js server forwards the user's `Cookie` header to `/api/v1/me` and does not cache the response (every `/api` response is `Cache-Control: no-store`).
 
@@ -100,8 +102,7 @@ Implement `IApiModule`, map your own `MapGroup` under the `/api/v1` group, and r
 ## Provisional, to confirm
 
 - **Database schema and names:** provisional, for the database owner to review (database ADR, #29; data model v0, #39). No naming convention is set yet, so the tables use EF Core's defaults. Keys are `Guid` (UUIDv7 for new rows).
-- **Sign-in limits (5 and 20 per minute), the in-effect rule's UTC date and end-date boundary, and the name of the second building** (`Meridian Court` is a placeholder; PX-08 only asks for two buildings).
-- **Resident unit scope:** Ana's role assignment is stored with scope unit 4B, but access comes from her lease. Whether a Resident assignment should carry a unit scope at all is an open question on the data model (#39).
+- **Sign-in limits (5 and 20 per minute), today's date being the UTC date (the building time zone is open), how a Terminated lease stores its effective date (the end date column for now), and the name of the second building** (`Meridian Court` is a placeholder; PX-08 only asks for two buildings).
 - **Session and password values:** an 8-hour absolute session lifetime, a 12-character minimum password and the lockout numbers above are placeholders for the team to confirm in the authentication ADR.
 - **`antiforgery-invalid`** as a problem type name (see above).
 - The first migration was created before any shared database existed and may be regenerated until the schema is reviewed.

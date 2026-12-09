@@ -144,7 +144,7 @@ public sealed partial class DemoSeed(
         }
 
         await EnsureAccountAsync(SeedIds.AccountAna, SeedIds.PersonAna, SeedIds.AnaEmail, password,
-            [new(SeedIds.RoleAssignmentAna, RoleKind.Resident, ScopeKind.Unit, SeedIds.Unit4B)], cancellationToken);
+            [new(SeedIds.RoleAssignmentAna, RoleKind.Resident, ScopeKind.Derived, null)], cancellationToken);
 
         await EnsureAccountAsync(SeedIds.AccountRadu, SeedIds.PersonRadu, SeedIds.RaduEmail, password,
             [new(SeedIds.RoleAssignmentRadu, RoleKind.Administrator, ScopeKind.Platform, null)], cancellationToken);

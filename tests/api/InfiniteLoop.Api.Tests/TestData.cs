@@ -30,11 +30,9 @@ public static class TestData
         return email;
     }
 
-    /// <summary>
-    /// A Resident whose role assignment still says unit 4B, with a lease on 4B in the given state and dates relative to today.
-    /// The assignment is kept in every case, so a test shows that the assignment alone grants nothing.
-    /// </summary>
-    public static async Task<string> CreateResidentWithLeaseAsync(ApiFactory factory, LeaseState state, int startOffsetDays, int? endOffsetDays)
+    /// <summary>A Resident (derived scope, as the data model requires) with a lease on a unit in the given state and dates relative to today.</summary>
+    public static async Task<string> CreateResidentWithLeaseAsync(
+        ApiFactory factory, LeaseState state, int startOffsetDays, int? endOffsetDays, params Guid[] unitIds)
     {
         ArgumentNullException.ThrowIfNull(factory);
         await using var scope = factory.Services.CreateAsyncScope();
@@ -42,7 +40,42 @@ public static class TestData
         var (email, account) = await CreateAccountAsync(db, users);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var leaseId = Guid.NewGuid();
+        db.RoleAssignments.Add(new RoleAssignment
+        {
+            Id = Guid.NewGuid(),
+            AccountId = account.Id,
+            Role = RoleKind.Resident,
+            ScopeType = ScopeKind.Derived,
+        });
+
+        foreach (var unitId in unitIds.Length == 0 ? [SeedIds.Unit4B] : unitIds)
+        {
+            var leaseId = Guid.NewGuid();
+            db.Leases.Add(new Lease
+            {
+                Id = leaseId,
+                UnitId = unitId,
+                State = state,
+                StartDate = today.AddDays(startOffsetDays),
+                EndDate = endOffsetDays is { } end ? today.AddDays(end) : null,
+            });
+            await db.SaveChangesAsync();
+
+            db.LeaseTenants.Add(new LeaseTenant { LeaseId = leaseId, PersonId = account.PersonId });
+        }
+
+        await db.SaveChangesAsync();
+        return email;
+    }
+
+    /// <summary>A Resident whose role assignment still carries a unit scope (the first version of the slice) and who has no lease at all.</summary>
+    public static async Task<string> CreateResidentWithOnlyAStaleUnitScopeAsync(ApiFactory factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var (db, users) = Resolve(scope);
+        var (email, account) = await CreateAccountAsync(db, users);
+
         db.RoleAssignments.Add(new RoleAssignment
         {
             Id = Guid.NewGuid(),
@@ -51,17 +84,6 @@ public static class TestData
             ScopeType = ScopeKind.Unit,
             ScopeId = SeedIds.Unit4B,
         });
-        db.Leases.Add(new Lease
-        {
-            Id = leaseId,
-            UnitId = SeedIds.Unit4B,
-            State = state,
-            StartDate = today.AddDays(startOffsetDays),
-            EndDate = endOffsetDays is { } end ? today.AddDays(end) : null,
-        });
-        await db.SaveChangesAsync();
-
-        db.LeaseTenants.Add(new LeaseTenant { LeaseId = leaseId, PersonId = account.PersonId });
         await db.SaveChangesAsync();
         return email;
     }

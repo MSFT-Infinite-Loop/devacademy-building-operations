@@ -200,7 +200,7 @@ namespace InfiniteLoop.Api.Persistence.Migrations
 
                     b.ToTable("RoleAssignments", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RoleAssignments_Scope", "(\"ScopeType\" = 'Platform' AND \"ScopeId\" IS NULL) OR (\"ScopeType\" <> 'Platform' AND \"ScopeId\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_RoleAssignments_Scope", "(\"ScopeType\" IN ('Platform', 'Derived') AND \"ScopeId\" IS NULL) OR (\"ScopeType\" IN ('Building', 'Unit') AND \"ScopeId\" IS NOT NULL)");
                         });
                 });
 

@@ -213,16 +213,22 @@ public class RoleEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
         Assert.Equal("Aurora Residence", ioanaRole.GetProperty("scope").GetProperty("name").GetString());
     }
 
-    // Start and end are days from today. The resident's role assignment still says unit 4B in every case.
+    // The data model's rule (#39): periods are half-open, start inclusive and end exclusive. Start and end are days from today.
+    // For a Terminated lease the end is the termination's effective date. Draft, Cancelled and Ended never grant access.
     [Theory]
     [InlineData(LeaseState.Active, -30, 30, true)]
     [InlineData(LeaseState.Active, -30, null, true)]
-    [InlineData(LeaseState.Active, -30, 0, true)]
     [InlineData(LeaseState.Active, 0, 30, true)]
-    [InlineData(LeaseState.Draft, -30, 30, false)]
-    [InlineData(LeaseState.Ended, -60, -30, false)]
+    [InlineData(LeaseState.Active, -30, 1, true)]
+    [InlineData(LeaseState.Active, -30, 0, false)]
     [InlineData(LeaseState.Active, -60, -1, false)]
     [InlineData(LeaseState.Active, 1, 60, false)]
+    [InlineData(LeaseState.Terminated, -30, 5, true)]
+    [InlineData(LeaseState.Terminated, -30, 0, false)]
+    [InlineData(LeaseState.Terminated, -30, -3, false)]
+    [InlineData(LeaseState.Draft, -30, 30, false)]
+    [InlineData(LeaseState.Cancelled, -30, 30, false)]
+    [InlineData(LeaseState.Ended, -60, -30, false)]
     public async Task Access_follows_a_lease_in_effect_not_the_role_assignment(LeaseState state, int startDays, int? endDays, bool inEffect)
     {
         var email = await TestData.CreateResidentWithLeaseAsync(factory, state, startDays, endDays);
@@ -233,5 +239,38 @@ public class RoleEndpointTests(ApiFactory factory) : IClassFixture<ApiFactory>
 
         Assert.Equal(inEffect ? 1 : 0, list.GetProperty("totalCount").GetInt32());
         Assert.Equal(inEffect ? HttpStatusCode.OK : HttpStatusCode.NotFound, detail.StatusCode);
+    }
+
+    [Fact]
+    public async Task Me_lists_the_units_a_resident_currently_has_and_nothing_once_the_lease_is_not_in_effect()
+    {
+        var current = await TestData.CreateResidentWithLeaseAsync(factory, LeaseState.Active, -30, 30, SeedIds.Unit4B, SeedIds.UnitAurora4A);
+        var me = await JsonAsync(await (await SignedInAsync(current)).GetAsync("/api/v1/me"));
+        var scopes = me.GetProperty("roles").EnumerateArray()
+            .Select(r => $"{r.GetProperty("role").GetString()}:{r.GetProperty("scope").GetProperty("type").GetString()}:{r.GetProperty("scope").GetProperty("name").GetString()}")
+            .ToArray();
+        Assert.Equal(["Resident:Unit:4A", "Resident:Unit:4B"], scopes);
+
+        var units = await JsonAsync(await (await SignedInAsync(current)).GetAsync("/api/v1/resident/units"));
+        Assert.Equal(2, units.GetProperty("totalCount").GetInt32());
+
+        var former = await TestData.CreateResidentWithLeaseAsync(factory, LeaseState.Ended, -60, -30);
+        var formerMe = await JsonAsync(await (await SignedInAsync(former)).GetAsync("/api/v1/me"));
+        Assert.Empty(formerMe.GetProperty("roles").EnumerateArray());
+    }
+
+    [Fact]
+    public async Task A_stale_unit_scope_on_a_resident_assignment_grants_nothing_and_is_not_shown()
+    {
+        var email = await TestData.CreateResidentWithOnlyAStaleUnitScopeAsync(factory);
+        var browser = await SignedInAsync(email);
+
+        var me = await JsonAsync(await browser.GetAsync("/api/v1/me"));
+        var units = await JsonAsync(await browser.GetAsync("/api/v1/resident/units"));
+        var detail = await browser.GetAsync($"/api/v1/units/{SeedIds.Unit4B}");
+
+        Assert.Empty(me.GetProperty("roles").EnumerateArray());
+        Assert.Equal(0, units.GetProperty("totalCount").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, detail.StatusCode);
     }
 }

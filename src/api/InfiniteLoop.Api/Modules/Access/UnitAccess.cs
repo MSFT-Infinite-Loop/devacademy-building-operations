@@ -6,13 +6,15 @@ namespace InfiniteLoop.Api.Modules.Access;
 public static class LeaseRules
 {
     /// <summary>
-    /// A lease is in effect when it is Active and the business date lies within its start and end dates (end inclusive, no end date means open-ended).
-    /// Provisional: the end-date boundary, early termination and the building time zone are still to be agreed with the database owner.
+    /// The database owner's rule (data model, #39): periods are half-open, so a lease is in effect on date d when it is Active or Terminated,
+    /// <c>start &lt;= d</c> and the end is absent or <c>d &lt; end</c>. Draft, Cancelled and Ended leases never grant access.
+    /// For a Terminated lease the end date holds the termination's effective date, the exclusive end of its period, so it grants nothing on or after it.
+    /// Provisional: that representation of the effective date and the building time zone (today is the UTC date for now) are for the database owner.
     /// </summary>
     public static Expression<Func<Lease, bool>> InEffectOn(DateOnly today) =>
-        lease => lease.State == LeaseState.Active
+        lease => (lease.State == LeaseState.Active || lease.State == LeaseState.Terminated)
             && lease.StartDate <= today
-            && (lease.EndDate == null || lease.EndDate >= today);
+            && (lease.EndDate == null || today < lease.EndDate);
 }
 
 public static class UnitAccess

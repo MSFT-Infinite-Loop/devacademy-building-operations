@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 using InfiniteLoop.Api.Infrastructure;
+using InfiniteLoop.Api.Modules.Access;
 using InfiniteLoop.Api.Persistence;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -162,7 +163,7 @@ public sealed class AuthModule : IApiModule
         return TypedResults.NoContent();
     }
 
-    private static async Task<Ok<MeResponse>> GetMe(ClaimsPrincipal principal, AppDbContext db, CancellationToken cancellationToken)
+    private static async Task<Ok<MeResponse>> GetMe(ClaimsPrincipal principal, AppDbContext db, TimeProvider clock, CancellationToken cancellationToken)
     {
         var accountId = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
@@ -185,7 +186,18 @@ public sealed class AuthModule : IApiModule
             .Where(u => unitIds.Contains(u.Id))
             .ToDictionaryAsync(u => u.Id, u => u.Number, cancellationToken);
 
+        // A Resident's units are derived from current leases, never read from the assignment, so a unit stops showing the moment the lease stops being in effect.
+        var residentAssignments = assignments.Where(a => a.Role == RoleKind.Resident).ToList();
+        var residentUnits = residentAssignments.Count == 0
+            ? []
+            : await UnitAccess.VisibleTo(db, new UserAccess(accountId, person.PersonId, residentAssignments), DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime))
+                .AsNoTracking()
+                .OrderBy(u => u.Number).ThenBy(u => u.Id)
+                .Select(u => new { u.Id, u.Number })
+                .ToListAsync(cancellationToken);
+
         var roles = assignments
+            .Where(a => a.Role != RoleKind.Resident)
             .Select(a => new RoleScopeDto(
                 a.Role,
                 new ScopeDto(
@@ -197,6 +209,8 @@ public sealed class AuthModule : IApiModule
                         ScopeKind.Unit => unitNames.GetValueOrDefault(a.ScopeId!.Value),
                         _ => null,
                     })))
+            .Concat(residentUnits.Select(u => new RoleScopeDto(RoleKind.Resident, new ScopeDto(ScopeKind.Unit, u.Id, u.Number))))
+            .OrderBy(r => r.Role).ThenBy(r => r.Scope.Type).ThenBy(r => r.Scope.Name, StringComparer.Ordinal)
             .ToList();
 
         return TypedResults.Ok(new MeResponse(person.PersonId, person.DisplayName, roles));
