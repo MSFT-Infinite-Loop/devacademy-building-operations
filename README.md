@@ -44,7 +44,7 @@ See [docs/README.md](docs/README.md) for the documentation index.
 
 ## Local development
 
-Build, test, and startup commands are TBD until the team records the relevant architecture decisions. Do not invent or publish commands before they are verified.
+See the [web README](src/web/README.md) for the standalone frontend scaffold. The scaffold does not connect to the API. Commands for the complete stack are not yet available on this branch.
 
 CI workflow scaffolding is already in place for pull requests to `preview` and `main`. Configure actual CI commands in `.github/ci/commands.env` (see `.github/ci/README.md`).
 
