@@ -1,0 +1,157 @@
+name: Deploy - Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag to deploy (e.g. v0.2.0)"
+        required: true
+        type: string
+      approved_release_pr:
+        description: "Approved release PR number (for traceability)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-release
+  cancel-in-progress: false
+
+jobs:
+  deploy-release:
+    name: Build, migrate, deploy candidate, smoke-test, and promote Release
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate release inputs and select tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          APPROVED_RELEASE_PR: ${{ inputs.approved_release_pr }}
+        run: |
+          set -euo pipefail
+
+          if ! [[ "${APPROVED_RELEASE_PR}" =~ ^[0-9]+$ ]]; then
+            echo "::error title=Invalid approved_release_pr::Input must be a numeric pull-request number."
+            exit 1
+          fi
+
+          pr_state="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.state')"
+          pr_merged="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.merged')"
+          pr_base="$(gh api repos/${REPOSITORY}/pulls/${APPROVED_RELEASE_PR} --jq '.base.ref')"
+
+          if [ "${pr_state}" != "closed" ] || [ "${pr_merged}" != "true" ]; then
+            echo "::error title=Release traceability check failed::PR #${APPROVED_RELEASE_PR} is not merged."
+            exit 1
+          fi
+
+          if [ "${pr_base}" != "main" ]; then
+            echo "::error title=Release traceability check failed::PR #${APPROVED_RELEASE_PR} does not target main."
+            exit 1
+          fi
+
+          git fetch origin main --depth=1
+          git fetch origin --tags --force
+
+          if ! git rev-parse -q --verify "refs/tags/${RELEASE_TAG}^{commit}" >/dev/null; then
+            echo "::error title=Release tag not found::Tag ${RELEASE_TAG} does not exist in this repository."
+            exit 1
+          fi
+
+          tag_commit="$(git rev-list -n 1 "refs/tags/${RELEASE_TAG}")"
+          if ! git merge-base --is-ancestor "${tag_commit}" "origin/main"; then
+            echo "::error title=Release tag validation failed::Tag ${RELEASE_TAG} is not reachable from origin/main."
+            exit 1
+          fi
+
+          git checkout --detach "${tag_commit}"
+          echo "RELEASE_TAG_COMMIT=${tag_commit}" >> "$GITHUB_ENV"
+          echo "::notice title=Release source selected::Deploying tag ${RELEASE_TAG} (${tag_commit}) linked to merged PR #${APPROVED_RELEASE_PR}."
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "RELEASE_BUILD_AND_PUBLISH_COMMAND=${RELEASE_BUILD_AND_PUBLISH_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_MIGRATION_COMMAND=${RELEASE_MIGRATION_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_DEPLOY_CANDIDATE_COMMAND=${RELEASE_DEPLOY_CANDIDATE_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_SMOKE_TEST_COMMAND=${RELEASE_SMOKE_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_PROMOTE_COMMAND=${RELEASE_PROMOTE_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_ROLLBACK_COMMAND=${RELEASE_ROLLBACK_COMMAND}" >> "$GITHUB_ENV"
+          echo "RELEASE_SBOM_COMMAND=${RELEASE_SBOM_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in RELEASE_BUILD_AND_PUBLISH_COMMAND RELEASE_MIGRATION_COMMAND RELEASE_DEPLOY_CANDIDATE_COMMAND RELEASE_SMOKE_TEST_COMMAND RELEASE_PROMOTE_COMMAND RELEASE_ROLLBACK_COMMAND RELEASE_SBOM_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              echo "::error title=Release CD command not configured::.github/cd/commands.env -> ${var} is still __SET_ME__. See .github/cd/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Build and publish release images
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_BUILD_AND_PUBLISH_COMMAND}"
+
+      - name: Generate release SBOM
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_SBOM_COMMAND}"
+
+      - name: Apply migration before traffic
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_MIGRATION_COMMAND}"
+
+      - name: Deploy candidate revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_DEPLOY_CANDIDATE_COMMAND}"
+
+      - name: Run release smoke tests
+        id: smoke
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_SMOKE_TEST_COMMAND}"
+
+      - name: Promote release traffic
+        if: ${{ success() && steps.smoke.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_PROMOTE_COMMAND}"
+
+      - name: Rollback release traffic
+        if: ${{ failure() || steps.smoke.outcome != 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${RELEASE_ROLLBACK_COMMAND}"
+
+      - name: Fail workflow if smoke tests failed
+        if: ${{ failure() || steps.smoke.outcome != 'success' }}
+        shell: bash
+        run: |
+          echo "::error title=Release deployment failed::Rollback command executed after a deployment-stage failure or failed smoke test. Inspect logs and fix-forward before retry."
+          exit 1

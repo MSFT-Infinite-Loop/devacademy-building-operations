@@ -1,0 +1,69 @@
+name: Deploy - Preview
+
+on:
+  push:
+    branches:
+      - preview
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-preview
+  cancel-in-progress: false
+
+jobs:
+  deploy-preview:
+    name: Build, migrate, deploy, and smoke-test Preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "PREVIEW_BUILD_AND_PUBLISH_COMMAND=${PREVIEW_BUILD_AND_PUBLISH_COMMAND}" >> "$GITHUB_ENV"
+          echo "PREVIEW_MIGRATION_COMMAND=${PREVIEW_MIGRATION_COMMAND}" >> "$GITHUB_ENV"
+          echo "PREVIEW_DEPLOY_COMMAND=${PREVIEW_DEPLOY_COMMAND}" >> "$GITHUB_ENV"
+          echo "PREVIEW_SMOKE_TEST_COMMAND=${PREVIEW_SMOKE_TEST_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        shell: bash
+        run: |
+          set -euo pipefail
+          for var in PREVIEW_BUILD_AND_PUBLISH_COMMAND PREVIEW_MIGRATION_COMMAND PREVIEW_DEPLOY_COMMAND PREVIEW_SMOKE_TEST_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              echo "::error title=Preview CD command not configured::.github/cd/commands.env -> ${var} is still __SET_ME__. See .github/cd/README.md."
+              exit 1
+            fi
+          done
+
+      - name: Build and publish preview images
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PREVIEW_BUILD_AND_PUBLISH_COMMAND}"
+
+      - name: Apply migration before traffic
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PREVIEW_MIGRATION_COMMAND}"
+
+      - name: Deploy preview revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PREVIEW_DEPLOY_COMMAND}"
+
+      - name: Run preview smoke tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PREVIEW_SMOKE_TEST_COMMAND}"
