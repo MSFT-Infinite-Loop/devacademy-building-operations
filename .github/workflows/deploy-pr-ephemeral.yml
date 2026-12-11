@@ -1,0 +1,177 @@
+name: Deploy - PR Ephemeral Preview
+
+on:
+  pull_request:
+    branches:
+      - preview
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - closed
+
+permissions:
+  contents: read
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-ephemeral:
+    if: github.event.action != 'closed'
+    name: Create/update PR ephemeral preview
+    environment: pr-ephemeral-preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "PR_PREVIEW_DEPLOY_COMMAND=${PR_PREVIEW_DEPLOY_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_SEED_COMMAND=${PR_PREVIEW_SEED_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_SMOKE_TEST_COMMAND=${PR_PREVIEW_SMOKE_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "PR_PREVIEW_URL_COMMAND=${PR_PREVIEW_URL_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholders
+        id: validate-commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing_vars=()
+          for var in PR_PREVIEW_DEPLOY_COMMAND PR_PREVIEW_SEED_COMMAND PR_PREVIEW_SMOKE_TEST_COMMAND PR_PREVIEW_URL_COMMAND; do
+            value="${!var}"
+            if [ "$value" = "__SET_ME__" ]; then
+              missing_vars+=("$var")
+            fi
+          done
+
+          if [ "${#missing_vars[@]}" -gt 0 ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            joined="$(IFS=', '; echo "${missing_vars[*]}")"
+            echo "::notice title=PR preview commands not configured::.github/cd/commands.env still has placeholders for: ${joined}. Skipping ephemeral preview scaffold run."
+            exit 0
+          fi
+
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Mark scaffold preview as pending implementation
+        if: steps.validate-commands.outputs.configured != 'true'
+        shell: bash
+        run: |
+          echo "::notice title=Ephemeral preview skipped::Configure PR_PREVIEW_* commands in .github/cd/commands.env to enable deployment, seeding, and smoke checks."
+
+      - name: Deploy PR preview
+        if: steps.validate-commands.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_DEPLOY_COMMAND}"
+
+      - name: Seed PR preview
+        if: steps.validate-commands.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_SEED_COMMAND}"
+
+      - name: Smoke test PR preview
+        if: steps.validate-commands.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_SMOKE_TEST_COMMAND}"
+
+      - name: Resolve PR preview URL
+        if: steps.validate-commands.outputs.configured == 'true'
+        id: pr-url
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(bash -lc "${PR_PREVIEW_URL_COMMAND}")"
+          if [ -z "$url" ]; then
+            echo "::error title=Missing PR preview URL::URL command returned an empty value."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Comment PR with preview URL
+        if: steps.validate-commands.outputs.configured == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const marker = "<!-- pr-ephemeral-preview -->";
+            const body = `${marker}\nEphemeral preview is ready: ${process.env.PR_PREVIEW_URL}`;
+            const issue_number = context.payload.pull_request.number;
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number
+            });
+
+            const existing = comments.find(
+              (comment) =>
+                comment.user?.type === "Bot" &&
+                comment.body?.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number,
+                body
+              });
+            }
+        env:
+          PR_PREVIEW_URL: ${{ steps.pr-url.outputs.url }}
+
+  teardown-ephemeral:
+    if: github.event.action == 'closed'
+    name: Teardown PR ephemeral preview
+    environment: pr-ephemeral-preview
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load teardown command
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "PR_PREVIEW_TEARDOWN_COMMAND=${PR_PREVIEW_TEARDOWN_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Validate command placeholder
+        id: validate-teardown-command
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${PR_PREVIEW_TEARDOWN_COMMAND}" = "__SET_ME__" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=PR teardown command not configured::.github/cd/commands.env -> PR_PREVIEW_TEARDOWN_COMMAND is still __SET_ME__. Skipping teardown scaffold run."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Teardown PR preview
+        if: steps.validate-teardown-command.outputs.configured == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -lc "${PR_PREVIEW_TEARDOWN_COMMAND}"

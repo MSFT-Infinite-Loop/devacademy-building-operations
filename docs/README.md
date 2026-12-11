@@ -20,6 +20,7 @@ The official DevAcademy requirements remain the conflict-resolution authority.
 
 - [ADR-00N: Database engine, data model and persistence conventions (Proposed)](adr/ADR-Database-Engine-and-Data-Model.md)
 - [ADR template](templates/adr-template.md)
+- [ADR-00N: Hosting and deployment strategy (Azure Container Apps + ACR)](adr/ADR-00N-hosting-and-deployment.md)
 - [Feature specification template](templates/feature-spec-template.md)
 
 All ADRs, including proposed drafts, live in `docs/adr/`. Feature specifications will live in `docs/specs/`.

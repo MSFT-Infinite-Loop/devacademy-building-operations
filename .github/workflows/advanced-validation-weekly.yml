@@ -1,0 +1,119 @@
+name: Advanced Validation - Weekly
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: advanced-validation-weekly
+  cancel-in-progress: true
+
+jobs:
+  weekly-advanced-validation:
+    name: Load, DAST, and chaos validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Load CD commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          source .github/cd/commands.env
+          echo "WEEKLY_LOAD_TEST_COMMAND=${WEEKLY_LOAD_TEST_COMMAND}" >> "$GITHUB_ENV"
+          echo "WEEKLY_DAST_COMMAND=${WEEKLY_DAST_COMMAND}" >> "$GITHUB_ENV"
+          echo "WEEKLY_CHAOS_TEST_COMMAND=${WEEKLY_CHAOS_TEST_COMMAND}" >> "$GITHUB_ENV"
+
+      - name: Run load validation
+        id: load
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${WEEKLY_LOAD_TEST_COMMAND}" = "__SET_ME__" ]; then
+            echo "::warning title=Weekly load validation not configured::.github/cd/commands.env -> WEEKLY_LOAD_TEST_COMMAND is still __SET_ME__. Result is recorded as NOT_RUN."
+            echo "result=not-run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bash -lc "${WEEKLY_LOAD_TEST_COMMAND}"
+          echo "result=passed" >> "$GITHUB_OUTPUT"
+
+      - name: Run DAST validation
+        id: dast
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${WEEKLY_DAST_COMMAND}" = "__SET_ME__" ]; then
+            echo "::warning title=Weekly DAST validation not configured::.github/cd/commands.env -> WEEKLY_DAST_COMMAND is still __SET_ME__. Result is recorded as NOT_RUN."
+            echo "result=not-run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bash -lc "${WEEKLY_DAST_COMMAND}"
+          echo "result=passed" >> "$GITHUB_OUTPUT"
+
+      - name: Run chaos validation
+        id: chaos
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${WEEKLY_CHAOS_TEST_COMMAND}" = "__SET_ME__" ]; then
+            echo "::warning title=Weekly chaos validation not configured::.github/cd/commands.env -> WEEKLY_CHAOS_TEST_COMMAND is still __SET_ME__. Result is recorded as NOT_RUN."
+            echo "result=not-run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bash -lc "${WEEKLY_CHAOS_TEST_COMMAND}"
+          echo "result=passed" >> "$GITHUB_OUTPUT"
+
+      - name: Summarize weekly validation outcomes
+        if: always()
+        shell: bash
+        env:
+          LOAD_OUTCOME: ${{ steps.load.outcome }}
+          LOAD_RESULT: ${{ steps.load.outputs.result }}
+          DAST_OUTCOME: ${{ steps.dast.outcome }}
+          DAST_RESULT: ${{ steps.dast.outputs.result }}
+          CHAOS_OUTCOME: ${{ steps.chaos.outcome }}
+          CHAOS_RESULT: ${{ steps.chaos.outputs.result }}
+        run: |
+          set -euo pipefail
+
+          status_from_step() {
+            local outcome="$1"
+            local result="$2"
+            if [ "${result}" = "not-run" ]; then
+              echo "NOT_RUN"
+            elif [ "${outcome}" = "success" ]; then
+              echo "PASSED"
+            else
+              echo "FAILED"
+            fi
+          }
+
+          load_status="$(status_from_step "${LOAD_OUTCOME}" "${LOAD_RESULT}")"
+          dast_status="$(status_from_step "${DAST_OUTCOME}" "${DAST_RESULT}")"
+          chaos_status="$(status_from_step "${CHAOS_OUTCOME}" "${CHAOS_RESULT}")"
+
+          {
+            echo "### Weekly advanced validation results"
+            echo ""
+            echo "| Check | Result |"
+            echo "|---|---|"
+            echo "| Load | ${load_status} |"
+            echo "| DAST | ${dast_status} |"
+            echo "| Chaos | ${chaos_status} |"
+            echo ""
+            echo "Policy: run all three checks, then fail the workflow if any check is FAILED or NOT_RUN."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${load_status}" != "PASSED" ] || [ "${dast_status}" != "PASSED" ] || [ "${chaos_status}" != "PASSED" ]; then
+            echo "::error title=Weekly advanced validation incomplete::At least one check failed or did not run. See workflow summary for per-check outcomes."
+            exit 1
+          fi

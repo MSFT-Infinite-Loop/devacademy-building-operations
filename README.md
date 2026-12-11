@@ -1,6 +1,8 @@
 # DevAcademy Building Operations
 
-Private monorepo for the DevAcademy 2026-2027 Building Operations Platform capstone.
+Public monorepo for the DevAcademy 2026-2027 Building Operations Platform capstone.
+
+Public visibility follows the approved exception to the private-repository clauses of GIT-01 and OPS-C01 recorded in [decision D-35](docs/team/decision-register.md#d-35-public-repository-exception). Branch protection, CODEOWNERS, CI, and security evidence still require implementation and verification; public visibility does not approve the Team Charter or other open decisions.
 
 ## Status
 
@@ -42,7 +44,9 @@ See [docs/README.md](docs/README.md) for the documentation index.
 
 ## Local development
 
-Build, test, and startup commands are TBD until the team records the relevant architecture decisions. Do not invent or publish commands before they are verified.
+See the [web README](src/web/README.md) for the standalone frontend scaffold. The scaffold does not connect to the API. Commands for the complete stack are not yet available on this branch.
+
+CI workflow scaffolding is already in place for pull requests to `preview` and `main`. Configure actual CI commands in `.github/ci/commands.env` (see `.github/ci/README.md`).
 
 ## Contribution workflow
 
