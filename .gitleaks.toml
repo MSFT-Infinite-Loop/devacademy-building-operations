@@ -1,0 +1,14 @@
+title = "DevAcademy Building Operations gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secret example value from the canonical capstone specification."
+regexes = ['''6f1c2b7e-0d8a-4c1e-9a55-3f2f8a7c9e10''']
+
+[[rules]]
+id = "devacademy-seeded-secret-canary"
+description = "Synthetic secret canary used by CI self-test for issue #17."
+regex = '''DEVACADEMY_TEST_SECRET_[A-F0-9]{32}'''
+tags = ["devacademy", "test", "canary"]
