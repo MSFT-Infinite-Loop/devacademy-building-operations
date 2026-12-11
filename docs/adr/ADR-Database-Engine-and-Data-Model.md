@@ -3,7 +3,7 @@
 - **Status:** Proposed
 - **Date:** 2026-11-26
 - **Author(s):** George Neagoe
-- **Requirement IDs:** DB-C01, DB-C02, DB-C03, DB-C04, DB-C07, DB-A01, DB-A02, DB-A06, M3-04, M5-02, M5-06, M5-07, M5-09, ARC-07
+- **Requirement IDs:** DB-C01, DB-C02, DB-C03, DB-C04, DB-C05, DB-C06, DB-C07, DB-C08, DB-C09, DB-A01, DB-A02, DB-A03, DB-A04, DB-A05, DB-A06, M3-04, M5-02, M5-06, M5-07, M5-09, ARC-07
 - **Supersedes:** None
 - **Superseded by:** None
 
@@ -13,11 +13,11 @@ The DevAcademy 2026-2027 Capstone Requirements require a data model covering Ide
 
 The domain has strongly related records, concurrent updates, date-effective leases and tariffs, and financial calculations that must reconcile exactly. Important rules include no overlapping active leases for a unit, one meter reading per period, immutable issued financial content, and idempotent payments that cannot exceed the outstanding balance.
 
-The four-person team must deliver all Core and Advanced packages. This makes historical data, reporting and retention relevant to the model. Hosting Preview and Release is also required, but the choice of hosting service belongs in the separate Hosting ADR. Team experience with PostgreSQL remains a consideration for human review; it is not assumed.
+The four-person team must deliver all Core and Advanced packages. This makes historical data, reporting and retention relevant to the model. Hosting Preview and Release is also required, but the choice of hosting service belongs in the separate Hosting ADR. The [Team Charter](../team/charter.md) records frontend and Azure/telemetry experience but no database-engine, SQL or EF Core experience; do not infer database skills from those entries. Team members must confirm relevant experience before it is used as a decision driver.
 
-This document consolidates the database engine and logical modeling proposal with shared persistence conventions. It is the canonical database ADR for the Building Operations Platform.
+This ADR records the database-engine proposal and the persistence questions that depend on that choice. The logical M1-M7 model, relationship diagram and initial data dictionary are maintained separately in [data model v0](../architecture/data-model-v0.md), which remains a draft rather than an accepted schema.
 
-It proposes PostgreSQL, a relational model, and shared migration, identifier, timestamp, concurrency and seed conventions. EF Core and Npgsql are proposed candidates pending backend coordination and team review, not an approved stack. Hosting, the local container runtime and API authorization policy remain separate decisions. This is not a completed physical schema or full column-level data dictionary. Named migration and seed owners and reviewers remain subject to team confirmation.
+It proposes PostgreSQL as the engine. EF Core and Npgsql are a backend proposal, not an approved stack. Hosting, the local container runtime and API authorization policy remain separate decisions. This ADR does not approve the logical or physical schema, and named seed owners and reviewers remain subject to team confirmation.
 
 ## Decision drivers
 
@@ -54,7 +54,7 @@ It proposes PostgreSQL, a relational model, and shared migration, identifier, ti
 
 ### Migration approach considered
 
-For the proposed PostgreSQL engine, prefer EF Core code-first migrations with Npgsql if the backend team confirms that stack. This keeps model configuration and schema evolution together, but generated C# migrations and PostgreSQL SQL still need human review. Provider-specific behavior must be tested against PostgreSQL rather than relying solely on an in-memory test provider.
+Petar has proposed EF Core with Npgsql and code-first migrations in the backend persistence project. The database owner has agreed to review each migration and its generated SQL. This is a coordinated proposal, not an accepted persistence decision. The backend data-access/migrations ADR and team review must confirm the provider, versions and shared migration process.
 
 Hand-written SQL with a standalone migration tool is an alternative if the selected backend makes it more appropriate. It gives explicit DDL control but requires the application model and deployed schema to be kept consistent manually. Select one shared migration authority; do not let competing tools independently evolve the same tables.
 
@@ -64,18 +64,18 @@ Hand-written SQL with a standalone migration tool is an alternative if the selec
 
 PostgreSQL fits the relational domain and provides a direct mechanism for enforcing lease overlap. SQL Server remains a valid alternative, particularly if team experience or the cost of implementing temporal history favors it. PostgreSQL is not proposed because of Azure or Podman: neither is the database engine choice.
 
-The persistence conventions below are part of this proposal. They do not approve EF Core/Npgsql, assign named package owners or authorize scaffolding.
+PostgreSQL 16 is the proposed initial local and CI baseline, as confirmed in the database-owner follow-up. This does not select the Preview or Release service, freeze the hosting version, or establish that a required extension is available on an unselected host.
 
 ### Related decisions and boundaries
 
 | Topic | Boundary and coordination |
 | --- | --- |
-| Preview and Release hosting | Didier can evaluate Azure Database for PostgreSQL Flexible Server and other permitted hosting options in the **Hosting ADR**, including cost, availability, network access, backups and supported extensions. This ADR does not select Azure hosting. |
+| Preview and Release hosting | Didier can evaluate Azure Database for PostgreSQL Flexible Server and other permitted hosting options in the [Hosting ADR](ADR-00N-hosting-and-deployment.md), including cost, availability, network access, backups and supported extensions. This ADR does not select Azure hosting. |
 | Local development setup | Reference the separate **local setup decision** for how developers run PostgreSQL. Podman would run a PostgreSQL container on a laptop; it is a container tool, not the database engine or a shared always-on host. This ADR does not approve the runtime or container configuration. |
-| Backend data access and table changes | Agree **EF Core and Npgsql** with Petar. They are candidates, not an accepted decision here. Backend and database work need one shared migration process with clear ownership, ordering and deployment responsibility, not competing tools applying independent table changes. |
-| Authorization | The **Authorization ADR** defines how the API combines roles, scope and the resident-unit relationships below to allow a specific action. This ADR defines those relationships, not the access policy. |
+| Backend data access and table changes | Petar proposes EF Core and Npgsql with code-first migrations in the backend persistence project. The database owner will review each migration and its generated SQL. Confirm versions and the shared migration process in the backend data-access/migrations ADR. |
+| Authorization | The [Authentication and Authorization ADR](ADR-Authentication-and-Authorization.md) covers how the API combines roles, scope and resident-unit relationships. The logical data model records those relationships, not the access policy. |
 
-The Hosting ADR and local/backend decisions must coordinate a compatible PostgreSQL major version, required extensions and provider versions. This ADR does not fix those versions or assign numbers to the related ADRs.
+The Hosting ADR and local/backend decisions must coordinate a compatible PostgreSQL major version, required extensions and provider versions. [D-08](../team/decision-register.md) remains Open pending a recorded team decision on the engine.
 
 ### What GitHub stores
 
@@ -85,71 +85,41 @@ Commit the ADR, ERD, data dictionary, migrations and synthetic seed generator. C
 
 GitHub is not the always-on Preview or Release database host. Secret management and runtime deployment belong to the relevant hosting and setup decisions; commit only secret-free configuration examples.
 
-Versioned migrations keep schema changes reviewable and repeatable. Agree their application process with Petar rather than choosing an EF Core/Npgsql workflow unilaterally. Sharing migration files does not synchronize records between developers' databases. Use reproducible synthetic seed data rather than copying real resident data.
+Versioned migrations keep schema changes reviewable and repeatable. The exact commands, ordering and deployment mechanics belong in the backend data-access/migrations ADR. Sharing migration files does not synchronize records between developers' databases. Use reproducible synthetic seed data rather than copying real resident data.
 
-### Modeling approach
+### Logical model boundary
 
-Use a relational model normalized to **third normal form where appropriate**. Represent relationships with primary keys, foreign keys and junction tables rather than embedding operational records in documents. Organize tables into logical module schemas or equivalent explicit module boundaries in one database; cross-module foreign keys are permitted and reviewed.
+The [data model v0](../architecture/data-model-v0.md) is the source for the current M1-M7 entity inventory, cross-module ERD, walking-skeleton dictionary and proposed domain invariants. It is an inception-level draft, not a complete physical schema, accepted model or evidence that DB-C02 is complete. Keep field-level purposes, access and retention in that dictionary; keep this ADR focused on engine alternatives, decision consequences and persistence questions that depend on the engine. The model proposes relational normalization where appropriate and documents limited denormalization for floor geometry and issued financial snapshots. Those choices remain unaccepted.
 
-Use UUID primary keys for ordinary domain records, with stable unique constraints for business identifiers. Association tables may use composite keys. Use `date` for business dates and `timestamptz` for instants; define billing-period and building-time-zone behavior explicitly. Use exact `numeric` types for money, tariffs, readings and allocation calculations, with precision and scale documented per column. Do not use floating-point types for billing.
+### Identity and supporting persistence records
 
-### Identifier and timestamp conventions
+The working model requires each Account to reference one Person through a required, unique `PersonId`; a Person may exist without an Account (M1-03). The backend proposal maps `UserAccount` to the ASP.NET Core Identity user row with `PersonId` and an `IsActive` flag for deactivation (M1-04). The mapping and placement of account state remain to be confirmed in the authentication and backend designs.
 
-- If the .NET backend is selected, map ordinary domain primary keys from .NET `Guid` to PostgreSQL `uuid`.
-- Prefer UUIDv7 only after confirming support in the selected .NET version and compatibility with the persistence provider. Otherwise agree one standard `Guid` generation strategy. Document justified exceptions, including composite association keys, rather than introducing implicit per-entity conventions.
-- Persist instants as PostgreSQL `timestamptz` and use UTC application values. Reject or normalize non-UTC input at application boundaries according to the field's semantics; do not reinterpret business dates as UTC instants.
-- Define building time zones and business-date boundaries explicitly for leases, tariffs and billing periods.
-- Add created, updated and domain-event timestamps where required, not solely to give every table identical columns.
+The walking-skeleton migration proposal remains the smaller set in [PR #34](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/34). Later persistence work must trace supporting records to the accepted backend and jobs designs before adding them. Candidates include transactional outbox and consumer-deduplication records, a payment idempotency store keyed by user/endpoint/key with request hash, stored response and expiry, job lease/run history, and unique deduplication keys for notifications that must not be sent twice. These are not approved first-migration tables.
 
-The following inventory extends the conceptual entities on pages 24-25 with proposed relationship tables. These additions are design proposals, not a verbatim schema from the PDF.
+`FOR UPDATE SKIP LOCKED` is a PostgreSQL candidate for concurrent outbox/job claiming, not an exactly-once guarantee. A design using it must also define transaction boundaries, lease expiry/recovery, ordering where required and idempotent processing; coordinate the final choice with the backend and [jobs/outbox ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md), whose idempotency-store proposal remains open.
 
-| Module | Proposed entities | Main relationships and rules |
+### Requirement coverage and evidence boundary
+
+The team has four members, so DB Core and DB Advanced are both required. Every item below remains in scope; this ADR records proposals and follow-up evidence, not completed implementation or acceptance.
+
+| Requirement | Proposal or required follow-up | Evidence status |
 | --- | --- | --- |
-| M1 Identity and access | Person, UserAccount, Role, RoleAssignment | A Person has zero or one UserAccount; each account belongs to one Person. RoleAssignment records an account's role and building/unit scope; it does not establish that the person owns or occupies a unit. The resident-unit relationship comes from Ownership, from Lease and LeaseTenant together, or from HouseholdMember. The Authorization ADR defines how the API uses that relationship and role scope to permit a specific action. Administrator scope and scoped roles need an explicit constraint design. Credential storage follows the chosen authentication provider, not a custom password mechanism. |
-| M2 Buildings | Building, Floor, Unit, CommonArea, FloorLayout | Building has many Floors; Floor has many Units and CommonAreas and one current FloorLayout. Unit identifiers are unique within their agreed building scope. |
-| M3 Occupancy and leases | Ownership, Lease, LeaseTenant, HouseholdMember, LeaseHistory | Ownership links Person and Unit over a dated period. Lease belongs to one Unit; LeaseTenant links one or more Persons to a Lease. HouseholdMember links Person and Unit over time. A renewal references its previous Lease. LeaseHistory records point-in-time lease versions. |
-| M4 Maintenance | WorkOrder, StatusChange, Comment, Attachment, SlaPolicy | WorkOrder targets exactly one Unit or CommonArea, has one reporter and at most one assigned technician. It has many StatusChanges, Comments and Attachments. Comments retain their resident-visible/internal distinction. |
-| M5 Utilities and billing | Meter, MeterReading, Tariff, CommonExpense, BillingRun, Statement, StatementLine, Payment, TariffHistory, StatementHistory | Meter targets exactly one Unit or Building and has readings. Tariff applies to a building/utility over an effective period. BillingRun produces Statements per Unit; Statements have lines and payments. CommonExpense belongs to a building/period and has an allocation rule. TariffHistory and StatementHistory record point-in-time versions. |
-| M6 Communication | Announcement, AnnouncementBuilding, AnnouncementFloor, AnnouncementRole, Notification | Audience association tables reference the applicable buildings, floors and roles. Notification belongs to one UserAccount. Define audience-combination semantics from the functional requirements before implementation. |
-| M7 Audit | AuditRecord | AuditRecord records actor, entity type/ID, action, timestamp and correlation ID. The audit trail records actions and outcomes; it is distinct from the point-in-time record versions owned by M3 and M5. |
-
-This grouping describes logical ownership, not the physical location of tables. Database triggers may capture record versions without changing their owning module.
-
-Supporting identity-provider tables, upload metadata, job-deduplication records, and any required adjustment/credit-note representation will be added to the physical model with requirement traceability. The inventory above does not by itself establish complete requirement coverage.
-
-### Core relationship sketch
-
-This is a selected relationship sketch, not the complete M1-M7 ERD. Crow's-foot cardinalities express the intended logical relationships; state-dependent requirements, such as a lease needing at least one tenant before activation, require additional validation.
-
-```mermaid
-erDiagram
-    Person ||--o| UserAccount : has
-    UserAccount ||--o{ RoleAssignment : receives
-    Role ||--o{ RoleAssignment : defines
-    Building ||--o{ Floor : contains
-    Floor ||--o{ Unit : contains
-    Floor ||--o{ CommonArea : contains
-    Floor ||--|| FloorLayout : has_current
-    Person ||--o{ Ownership : owns_through
-    Unit ||--o{ Ownership : has
-    Unit ||--o{ Lease : has
-    Lease ||--o{ LeaseTenant : lists
-    Person ||--o{ LeaseTenant : participates
-    Person ||--o{ HouseholdMember : participates
-    Unit ||--o{ HouseholdMember : houses
-    WorkOrder ||--o{ StatusChange : records
-    WorkOrder ||--o{ Comment : receives
-    WorkOrder ||--o{ Attachment : includes
-    Meter ||--o{ MeterReading : records
-    Building ||--o{ BillingRun : bills
-    BillingRun ||--o{ Statement : produces
-    Unit ||--o{ Statement : receives
-    Statement ||--o{ StatementLine : contains
-    Statement ||--o{ Payment : receives
-    UserAccount ||--o{ Notification : receives
-```
-
-Exclusive-or relationships for WorkOrder locations and Meter scopes are described in the entity inventory rather than shown as unrestricted relationships in this sketch.
+| DB-C01 | Compare relational and document options, consistency/query needs, team skills, engine and hosting. | Engine remains Proposed and D-08 Open. Team database skills and hosting must be confirmed separately. |
+| DB-C02 | Maintain the M1-M7 ERD and data dictionary in [data model v0](../architecture/data-model-v0.md), with justified normalization and denormalization. | Draft only; not a complete physical schema or DB-C02 evidence. |
+| DB-C03 | Enforce row and cross-row invariants, especially concurrent M3-04 lease overlap, in the database or a concurrency-safe transaction. | Mechanisms are proposals; migration scripts and competing-transaction tests remain required. |
+| DB-C04 | Versioned migrations, disposable-database CI validation, naming/review rules and reproducible synthetic PX-08 seed data. | EF Core/Npgsql is proposed; CI, migration and seed evidence remain outstanding. Domain-seed and Identity-account ownership is undecided. |
+| DB-C05 | Index the ten highest-value query patterns and justify them; include before/after plans for at least two. | Dedicated indexing note and measured plans remain follow-up work. |
+| DB-C06 | Deliver and automatically test at least two SQL functions/procedures, one view and one trigger. | History triggers and reporting views are candidates, not completed objects or tests. |
+| DB-C07 | Identify atomic operations, choose and justify isolation levels, then test the implementation. | Transaction/locking concerns are identified; the isolation-level design note and tests remain open. |
+| DB-C08 | Define backups and complete a fresh-environment restore drill with counts/checksums and an application smoke test. | Hosting and operations runbook/drill evidence remain outstanding. |
+| DB-C09 | Use a least-privilege application login, secret-store credentials and TLS where supported; prefer a separate migration identity. | Required design boundary only; grants, secret configuration and TLS evidence remain outstanding. |
+| DB-A01 | Maintain lease, tariff and statement history with deterministic as-of queries. | Trigger/history approach is proposed; scripts and tests remain outstanding. |
+| DB-A02 | Build a reporting layer refreshed by a job and window-function trends. | Materialized views or summary tables are candidates; refresh job and trend evidence remain outstanding. |
+| DB-A03 | Run the required million-reading/100,000-work-order performance lab, including plans, tuning and offset-vs-keyset comparison. | Required measured report remains future implementation evidence. |
+| DB-A04 | Reproduce and correct a race and investigate a deadlock, with report and tests. | Required demonstration remains future implementation evidence. |
+| DB-A05 | Demonstrate a zero-downtime expand-and-contract change with rollback or forward-fix through the pipeline. | Required migration and pipeline evidence remains future implementation evidence. |
+| DB-A06 | Anonymize former residents while preserving financial/audit integrity and run retention cleanup. | Privacy approach is proposed; retention periods, job, scripts and tests remain outstanding. |
 
 ### Integrity and concurrency
 
@@ -167,9 +137,10 @@ Exclusive-or relationships for WorkOrder locations and Meter scopes are describe
 ### API concurrency and ETags
 
 - Add an explicit non-null `long Version` concurrency token to API-mutable entities that require lost-update protection; use PostgreSQL `bigint` for the persisted value.
-- Compare the expected version and increment it atomically in the same successful update. If EF Core is selected, configure the value as a concurrency token; token configuration alone does not increment it.
+- Compare the expected version and increment it atomically in the same successful update. A PostgreSQL trigger incrementing `bigint` was proposed to cover writes outside EF Core; confirm that mechanism with the backend owner. If EF Core is selected, configure the value as a concurrency token; token configuration alone does not increment it.
 - Derive a strong ETag from the persisted version, for example `"17"`, only where that version changes whenever the selected API representation changes. An aggregate or representation containing related data needs a version strategy covering those changes.
-- Require `If-Match` for conditional updates selected by the API contract. A stale precondition returns HTTP `412 Precondition Failed`; define missing-precondition handling in that contract.
+- Require `If-Match` for conditional updates selected by the [API Style ADR](ADR-API-Style.md). A stale precondition returns HTTP `412 Precondition Failed`; a missing precondition returns `428 Precondition Required`.
+- Preserve the [API Style ADR](ADR-API-Style.md) idempotency contract for payments: same key and same request replays the prior result; same key with a different request returns `422`; a concurrent duplicate still being processed returns `409`. Persist the key's scope and a request hash with enough result data to replay safely. The proposed [jobs/outbox ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) defines the store's shape; the physical schema and expiry period remain backend implementation work.
 - Define aggregate-specific concurrency boundaries. Append-only or immutable entities, and entities protected by a documented transaction-level strategy, do not automatically require version columns.
 - Version checks complement database constraints and transaction locks; they do not replace the multi-row protection needed for leases, payments and other domain invariants.
 
@@ -183,11 +154,11 @@ Exclusive-or relationships for WorkOrder locations and Meter scopes are describe
 
 ### Synthetic development and demo seeding
 
-- Define one idempotent seed path for the four required role accounts and reproducible domain demo data. Verify the role definitions against the official requirements before implementation.
+- Define one idempotent seed path for the four required role accounts and the complete reproducible PX-08 domain dataset. Verify the role definitions and dataset against the official requirements before implementation; a four-account or walking-skeleton seed alone is not the full requirement.
 - Use synthetic data only. Never seed real personal data, production credentials, access tokens or secrets.
-- The backend/identity owner defines accounts, roles, permissions, authorization expectations and the demo password lifecycle. The database owner implements idempotency and relational integrity using the selected persistence stack.
+- Whether the database owner seeds domain records, whether Identity creates the accounts, and how the work is divided remain undecided. The authentication/backend and database owners must agree the account lifecycle, roles, authorization expectations and seed responsibilities before implementation.
 - The operations owner restricts seeding to development, automated test and explicitly enabled demo environments. Demo credentials must be development-only, documented as such, and absent or disabled in production.
-- An independent human reviewer verifies authorization boundaries, environment controls and absence of sensitive or production data. Named owners and reviewers remain TBD.
+- An independent human reviewer verifies authorization boundaries, environment controls and absence of sensitive or production data. Named owners and reviewers remain TBD; no team assignment is implied here.
 - Review seed changes through the same pull-request process as schema and code changes, and include them in the PR database checklist.
 
 ### Deliberate exceptions to normalization
@@ -207,8 +178,8 @@ Define an anonymization procedure for former residents that preserves financial 
 
 ## Consequences
 
-- Positive: A relational model makes the domain's relationships explicit; PostgreSQL supports exact numeric calculations, transactional workflows and direct lease-overlap constraints. Identifier, timestamp, concurrency, migration and seed conventions now have one source of truth. Hosting and local execution remain separate choices. The clarified resident-unit links support a consistent discussion with the Authorization ADR.
-- Negative: The team must maintain PostgreSQL-specific SQL and explicit temporal history. UUID indexes need storage and performance review. The model still needs a complete ERD and column-level dictionary. A shared migration process must be coordinated with the backend rather than assumed from the engine choice. Development/demo seed behavior must remain strictly separated from production.
+- Positive: A relational model makes the domain's relationships explicit; PostgreSQL supports exact numeric calculations, transactional workflows and direct lease-overlap constraints. Hosting and local execution remain separate choices. The clarified resident-unit links support a consistent discussion with the Authentication and Authorization ADR.
+- Negative: The team must maintain PostgreSQL-specific SQL and explicit temporal history. Extension and provider compatibility depend on the selected host and version. The linked model remains a draft and still needs a complete data dictionary. A shared migration process must be coordinated with the backend rather than assumed from the engine choice. Development/demo seed behavior must remain strictly separated from production.
 - Follow-up actions:
   - Review the PostgreSQL and persistence proposal as a team; confirm authors, package owners and independent reviewers.
   - Coordinate hosting and local setup separately; agree EF Core/Npgsql or an alternative and one table-change process with the backend owner.
@@ -229,9 +200,22 @@ The engine/model draft cites the supplied DevAcademy Capstone Requirements v1.4 
 | Pages 26-27, section 5.2 | A four-person team delivers Core and Advanced packages; hosting is coordinated separately. |
 | Pages 33-35, section 6.3 | Engine comparison, model normalization, integrity and the Advanced history/reporting requirements. |
 
+### Technical references
+
+These references support design investigation; they do not prove compatibility with an unselected hosting service or replace implementation tests.
+
+| Source | Relevance |
+| --- | --- |
+| [PostgreSQL 16 range types](https://www.postgresql.org/docs/16/rangetypes.html), [exclusion constraints](https://www.postgresql.org/docs/16/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION), and [`btree_gist`](https://www.postgresql.org/docs/16/btree-gist.html) | Candidate database enforcement for overlapping lease ranges. |
+| [PostgreSQL 16 locking clauses](https://www.postgresql.org/docs/16/sql-select.html#SQL-FOR-UPDATE-SHARE) | `SKIP LOCKED` is a candidate for worker claiming; it does not provide exactly-once processing. |
+| [PostgreSQL 16 triggers](https://www.postgresql.org/docs/16/trigger-definition.html) and [JSON types](https://www.postgresql.org/docs/16/datatype-json.html) | Candidate history/version triggers and floor-geometry representation. |
+| [PostgreSQL 16 date/time types](https://www.postgresql.org/docs/16/datatype-datetime.html) and [Npgsql date/time mappings](https://www.npgsql.org/doc/types/datetime.html) | Distinguish business dates from instants and verify the provider's UTC mapping. |
+| [EF Core concurrency handling](https://learn.microsoft.com/en-us/ef/core/saving/concurrency) and [Npgsql EF Core provider](https://www.npgsql.org/efcore/) | Backend proposal references; supported versions and behavior must be checked against the selected .NET/provider versions. |
+| [Azure Database for PostgreSQL Flexible Server extensions](https://learn.microsoft.com/en-us/azure/postgresql/flexible-server/concepts-extensions) | Extension support is service/version dependent. Although `btree_gist` is listed for Flexible Server, no host is selected; verify the exact target and PostgreSQL version before relying on it. |
+
 ### Decision review
 
-Before acceptance, the team must verify the requirements mapping, technology/licence policy, engine rationale, proposed backend integration and compatibility assumptions, then resolve or explicitly defer the remaining ownership and design questions. No experiment, benchmark, prototype or deployment measurement is claimed as supporting evidence.
+Before acceptance, the team must verify the requirements mapping, technology/licence policy, team skills, engine rationale, proposed backend integration and compatibility assumptions, then resolve or explicitly defer the remaining ownership and design questions. No experiment, benchmark, prototype or deployment measurement is claimed as supporting evidence.
 
 ### Implementation verification
 
@@ -241,14 +225,14 @@ After selecting the stack and building the walking skeleton, add focused checks 
 - required extensions, constraints and concurrent lease activation;
 - UUID generation and UTC timestamp round-trips, distinct from business-date behavior;
 - lost-update protection, version increments and stale `If-Match` responses, including changes to related data represented by an ETag;
-- exact billing and allocation, issued-content immutability and concurrent/idempotent payments;
+- exact billing and allocation, issued-content immutability, idempotency-key replay/hash behavior and concurrent payments;
 - temporal history capture, interval boundaries and deterministic as-of queries;
-- repeated seed execution without duplicates and environment controls preventing production seeding.
+- repeated full PX-08 seed execution without duplicates, plus environment controls preventing production seeding and confirming the team-agreed Identity/domain-seed split.
 
 These checks are implementation work, not reported results or an ADR acceptance condition. Exact test commands remain TBD until the implementation exists.
 
 ## AI assistance
 
-GitHub Copilot drafted the options comparison, relational modeling proposal and relationship sketch, then revised the document using the supplied template and review feedback. This consolidation preserves the entity inventory and relationship sketch, incorporates persistence conventions from the earlier draft, and distinguishes proposed backend integration from an approved stack. It also separates decision review from future implementation tests and clarifies conditional-update and representation-level ETag semantics.
+GitHub Copilot drafted the options comparison and relational modeling proposal, then revised the document using the supplied template and review feedback. This consolidation moves the logical entity inventory and relationship diagram to the linked data-model draft, distinguishes proposed backend integration from an approved stack, maps all required DB Core and Advanced items to follow-up evidence, and separates proposals from completed implementation tests.
 
 The supplied human feedback informed this revision; a completed independent technical verification of the full ADR has not been recorded. Team review of the requirements mapping and proposed decision remains pending. No approval or completed implementation verification is implied.
