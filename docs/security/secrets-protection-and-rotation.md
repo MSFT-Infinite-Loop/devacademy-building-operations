@@ -24,11 +24,12 @@ Never commit secrets to tracked files, workflow YAML, Dockerfiles, or issue/PR c
 
 ### CI controls (`.github/workflows/secrets-scan.yml`)
 
-The workflow enforces three checks:
+The workflow enforces four checks:
 
 1. **Seeded self-test job:** verifies the scanner actually catches a synthetic secret and fails with exit code `1`.
-2. **Repository scan job (PR/push):** scans current repository content on every PR/push to `preview` and `main`.
-3. **Full-history scan job (scheduled/manual):** scans complete git history weekly and on manual dispatch for evidence.
+2. **Pre-commit hook self-test job:** verifies the real `.githooks/pre-commit` behavior for both a clean staged file and a synthetic staged secret.
+3. **Repository scan job (PR/push):** scans current repository content in directory mode (`--no-git`) on every PR/push to `preview` and `main`.
+4. **Full-history scan job (scheduled/manual):** scans complete git history weekly and on manual dispatch for evidence.
 
 Any detected secret causes the workflow job to fail and uploads a SARIF artifact for triage.
 
@@ -56,8 +57,9 @@ If gitleaks is missing, the hook fails closed and blocks the commit.
 For PR evidence, include links or screenshots of:
 
 1. A successful **Seeded secret detection self-test** job.
-2. A successful **Repository secret scan (PR/push)** run for the branch.
-3. A successful **Full-history secret scan** run (manual or scheduled), plus artifact name `gitleaks-full-history-scan`.
+2. A successful **Pre-commit hook self-test** job.
+3. A successful **Repository secret scan (PR/push)** run for the branch.
+4. A successful **Full-history secret scan** run (manual or scheduled), plus artifact name `gitleaks-full-history-scan`.
 
 ## Container image secret inspection
 
