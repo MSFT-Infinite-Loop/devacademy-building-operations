@@ -15,9 +15,9 @@ The domain has strongly related records, concurrent updates, date-effective leas
 
 The four-person team must deliver all Core and Advanced packages. This makes historical data, reporting and retention relevant to the model. Hosting Preview and Release is also required, but the choice of hosting service belongs in the separate Hosting ADR. The [Team Charter](../team/charter.md) records frontend and Azure/telemetry experience but no database-engine, SQL or EF Core experience; do not infer database skills from those entries. Team members must confirm relevant experience before it is used as a decision driver.
 
-This ADR records the database-engine proposal and the persistence questions that depend on that choice. The logical M1-M7 model, relationship diagram and initial data dictionary are maintained separately in [data model v0](../architecture/data-model-v0.md), which remains a draft rather than an accepted schema.
+This ADR records the selected database engine and the persistence questions that depend on that choice. The logical M1-M7 model, relationship diagram and initial data dictionary are maintained separately in [data model v0](../architecture/data-model-v0.md), which remains a draft rather than an accepted schema.
 
-It proposes PostgreSQL as the engine. EF Core and Npgsql are a backend proposal, not an approved stack. Hosting, the local container runtime and API authorization policy remain separate decisions. This ADR does not approve the logical or physical schema, and named seed owners and reviewers remain subject to team confirmation.
+PostgreSQL 16 is selected as the database engine for local and CI development. EF Core and Npgsql 10.x are the confirmed backend persistence stack and code-first migrations are the shared migration approach. Hosting, the local container runtime and API authorization policy remain separate decisions. This ADR does not approve the logical or physical schema, and implementation details still require reviewed migrations and tests.
 
 ## Decision drivers
 
@@ -54,17 +54,17 @@ It proposes PostgreSQL as the engine. EF Core and Npgsql are a backend proposal,
 
 ### Migration approach considered
 
-Petar has proposed EF Core with Npgsql and code-first migrations in the backend persistence project. The database owner has agreed to review each migration and its generated SQL. This is a coordinated proposal, not an accepted persistence decision. The backend data-access/migrations ADR and team review must confirm the provider, versions and shared migration process.
+Petar and the database owner confirmed EF Core with Npgsql 10.x and code-first migrations in the backend persistence project. The API applies migrations through one-shot migration/seeding commands and does not migrate itself on startup. The database owner reviews each migration and its generated SQL. The short-term process is documented in the API README; a separate data-access/migrations ADR may record later detail.
 
 Hand-written SQL with a standalone migration tool is an alternative if the selected backend makes it more appropriate. It gives explicit DDL control but requires the application model and deployed schema to be kept consistent manually. Select one shared migration authority; do not let competing tools independently evolve the same tables.
 
 ## Decision
 
-**Propose PostgreSQL as the database engine and a relational data model covering M1-M7.** This remains Proposed pending human review; no team approval is implied.
+**Select PostgreSQL 16 as the database engine.** George Neagoe, Petar Ivanov and Carlos Natera explicitly supported this engine choice in PR #29; Carlos also verified PostgreSQL 16 with a local walking-skeleton sign-in, `/me` and sign-out smoke test. The relational M1-M7 model and its persistence conventions remain Proposed and are not approved by the engine decision.
 
 PostgreSQL fits the relational domain and provides a direct mechanism for enforcing lease overlap. SQL Server remains a valid alternative, particularly if team experience or the cost of implementing temporal history favors it. PostgreSQL is not proposed because of Azure or Podman: neither is the database engine choice.
 
-PostgreSQL 16 is the proposed initial local and CI baseline, as confirmed in the database-owner follow-up. This does not select the Preview or Release service, freeze the hosting version, or establish that a required extension is available on an unselected host.
+PostgreSQL 16 is the local and CI baseline. This does not select the Preview or Release service, freeze the hosting version, or establish that a required extension is available on an unselected host.
 
 ### Related decisions and boundaries
 
@@ -72,10 +72,10 @@ PostgreSQL 16 is the proposed initial local and CI baseline, as confirmed in the
 | --- | --- |
 | Preview and Release hosting | Didier can evaluate Azure Database for PostgreSQL Flexible Server and other permitted hosting options in the [Hosting ADR](ADR-00N-hosting-and-deployment.md), including cost, availability, network access, backups and supported extensions. This ADR does not select Azure hosting. |
 | Local development setup | Reference the separate **local setup decision** for how developers run PostgreSQL. Podman would run a PostgreSQL container on a laptop; it is a container tool, not the database engine or a shared always-on host. This ADR does not approve the runtime or container configuration. |
-| Backend data access and table changes | Petar proposes EF Core and Npgsql with code-first migrations in the backend persistence project. The database owner will review each migration and its generated SQL. Confirm versions and the shared migration process in the backend data-access/migrations ADR. |
+| Backend data access and table changes | Use EF Core with Npgsql 10.x and code-first migrations in the backend persistence project. Apply them through a one-shot `migrate` command; the API does not migrate on startup. The database owner reviews each migration and its generated SQL. |
 | Authorization | The [Authentication and Authorization ADR](ADR-Authentication-and-Authorization.md) covers how the API combines roles, scope and resident-unit relationships. The logical data model records those relationships, not the access policy. |
 
-The Hosting ADR and local/backend decisions must coordinate a compatible PostgreSQL major version, required extensions and provider versions. [D-08](../team/decision-register.md) remains Open pending a recorded team decision on the engine.
+The Hosting ADR and local/backend decisions must coordinate a compatible PostgreSQL major version, required extensions and provider versions. [D-08](../team/decision-register.md) records PostgreSQL 16 as the engine decision while the logical/physical model and hosted database remain separate.
 
 ### What GitHub stores
 
@@ -105,10 +105,10 @@ The team has four members, so DB Core and DB Advanced are both required. Every i
 
 | Requirement | Proposal or required follow-up | Evidence status |
 | --- | --- | --- |
-| DB-C01 | Compare relational and document options, consistency/query needs, team skills, engine and hosting. | Engine remains Proposed and D-08 Open. Team database skills and hosting must be confirmed separately. |
+| DB-C01 | Compare relational and document options, consistency/query needs, team skills, engine and hosting. | PostgreSQL 16 is recorded as the engine decision in D-08. Team database skills and hosting remain to be confirmed separately. |
 | DB-C02 | Maintain the M1-M7 ERD and data dictionary in [data model v0](../architecture/data-model-v0.md), with justified normalization and denormalization. | Draft only; not a complete physical schema or DB-C02 evidence. |
 | DB-C03 | Enforce row and cross-row invariants, especially concurrent M3-04 lease overlap, in the database or a concurrency-safe transaction. | Mechanisms are proposals; migration scripts and competing-transaction tests remain required. |
-| DB-C04 | Versioned migrations, disposable-database CI validation, naming/review rules and reproducible synthetic PX-08 seed data. | EF Core/Npgsql is proposed; CI, migration and seed evidence remain outstanding. Domain-seed and Identity-account ownership is undecided. |
+| DB-C04 | Versioned migrations, disposable-database CI validation, naming/review rules and reproducible synthetic PX-08 seed data. | EF Core/Npgsql 10.x and the migration/seed ownership split are confirmed; generated SQL review, migration-drift CI and full seed evidence remain outstanding. |
 | DB-C05 | Index the ten highest-value query patterns and justify them; include before/after plans for at least two. | Dedicated indexing note and measured plans remain follow-up work. |
 | DB-C06 | Deliver and automatically test at least two SQL functions/procedures, one view and one trigger. | History triggers and reporting views are candidates, not completed objects or tests. |
 | DB-C07 | Identify atomic operations, choose and justify isolation levels, then test the implementation. | Transaction/locking concerns are identified; the isolation-level design note and tests remain open. |
@@ -137,7 +137,7 @@ The team has four members, so DB Core and DB Advanced are both required. Every i
 ### API concurrency and ETags
 
 - Add an explicit non-null `long Version` concurrency token to API-mutable entities that require lost-update protection; use PostgreSQL `bigint` for the persisted value.
-- Compare the expected version and increment it atomically in the same successful update. A PostgreSQL trigger incrementing `bigint` was proposed to cover writes outside EF Core; confirm that mechanism with the backend owner. If EF Core is selected, configure the value as a concurrency token; token configuration alone does not increment it.
+- Compare the expected version and increment it atomically in the same successful update. Use a generic PostgreSQL `BEFORE UPDATE` trigger that sets the explicit `bigint` version to its previous value plus one; attach it per API-mutable table in a reviewed migration and configure EF Core to treat the database-generated value as its concurrency token. This is the confirmed approach, but the implementation and competing-update test remain outstanding.
 - Derive a strong ETag from the persisted version, for example `"17"`, only where that version changes whenever the selected API representation changes. An aggregate or representation containing related data needs a version strategy covering those changes.
 - Require `If-Match` for conditional updates selected by the [API Style ADR](ADR-API-Style.md). A stale precondition returns HTTP `412 Precondition Failed`; a missing precondition returns `428 Precondition Required`.
 - Preserve the [API Style ADR](ADR-API-Style.md) idempotency contract for payments: same key and same request replays the prior result; same key with a different request returns `422`; a concurrent duplicate still being processed returns `409`. Persist the key's scope and a request hash with enough result data to replay safely. The proposed [jobs/outbox ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) defines the store's shape; the physical schema and expiry period remain backend implementation work.
@@ -146,9 +146,9 @@ The team has four members, so DB Core and DB Advanced are both required. Every i
 
 ### Schema and migration ownership
 
-- If EF Core/Npgsql is selected, keep its model, provider configuration and migrations in the backend persistence project under source control.
+- Keep the EF Core model, Npgsql configuration and migrations in the backend persistence project under source control.
 - Generate migrations from reviewed model changes. Review both generated migration code and resulting PostgreSQL SQL before merge; code-first does not remove the need for SQL, index and performance design.
-- Do not use ad hoc production schema edits. Apply migrations through one controlled development, test and deployment process; exact commands, ordering and deployment mechanics remain TBD until the backend and walking skeleton are agreed.
+- Do not use ad hoc production schema edits. Apply migrations through one controlled, one-shot `migrate` command in the development, test and deployment processes; the API must never apply migrations during startup. Add CI model/migration drift validation.
 - Backend and database package owners share responsibility for model and migration correctness. Confirm named owners in the Team Charter; another human must review database changes before merge.
 - AI-assisted review may supplement, but never replace, independent human approval.
 
@@ -156,7 +156,7 @@ The team has four members, so DB Core and DB Advanced are both required. Every i
 
 - Define one idempotent seed path for the four required role accounts and the complete reproducible PX-08 domain dataset. Verify the role definitions and dataset against the official requirements before implementation; a four-account or walking-skeleton seed alone is not the full requirement.
 - Use synthetic data only. Never seed real personal data, production credentials, access tokens or secrets.
-- Whether the database owner seeds domain records, whether Identity creates the accounts, and how the work is divided remain undecided. The authentication/backend and database owners must agree the account lifecycle, roles, authorization expectations and seed responsibilities before implementation.
+- Use one `migrate --seed` entry point with two idempotent seeders in a fixed order. The database seeder creates the four required Person rows and the approved domain fixtures, including Buildings, Units, Leases and LeaseTenants. The backend Identity seeder then creates the Accounts and RoleAssignments for fixed Person IDs so password hashing and Identity fields remain in the Identity path. No duplicate Person or Account creation is permitted, and later PX-08 domain fixtures reference the same stable IDs.
 - The operations owner restricts seeding to development, automated test and explicitly enabled demo environments. Demo credentials must be development-only, documented as such, and absent or disabled in production.
 - An independent human reviewer verifies authorization boundaries, environment controls and absence of sensitive or production data. Named owners and reviewers remain TBD; no team assignment is implied here.
 - Review seed changes through the same pull-request process as schema and code changes, and include them in the PR database checklist.
@@ -181,8 +181,8 @@ Define an anonymization procedure for former residents that preserves financial 
 - Positive: A relational model makes the domain's relationships explicit; PostgreSQL supports exact numeric calculations, transactional workflows and direct lease-overlap constraints. Hosting and local execution remain separate choices. The clarified resident-unit links support a consistent discussion with the Authentication and Authorization ADR.
 - Negative: The team must maintain PostgreSQL-specific SQL and explicit temporal history. Extension and provider compatibility depend on the selected host and version. The linked model remains a draft and still needs a complete data dictionary. A shared migration process must be coordinated with the backend rather than assumed from the engine choice. Development/demo seed behavior must remain strictly separated from production.
 - Follow-up actions:
-  - Review the PostgreSQL and persistence proposal as a team; confirm authors, package owners and independent reviewers.
-  - Coordinate hosting and local setup separately; agree EF Core/Npgsql or an alternative and one table-change process with the backend owner.
+  - Record the PostgreSQL engine decision and confirm authors, package owners and independent reviewers.
+  - Coordinate hosting and local setup separately; record the EF Core/Npgsql migration process in implementation ADR/detail and wire the one-shot commands into CI.
   - Confirm the official requirements, four demo roles, technology/licence policy, PostgreSQL and provider versions, required extensions and UUIDv7 support.
   - Complete the physical model, date boundaries, numeric precision, indexes, representation-level version strategy and retention rules.
   - Track the implementation checks below in the walking skeleton and delivery work. They are not completed evidence or prerequisites for accepting this proposal.

@@ -26,7 +26,7 @@ Do not treat a provisional or open entry as approved.
 | D-05 | Product name and branding | Provisional | `Infinite Loop Building Operations Platform` | Confirm in the Team Charter |
 | D-06 | Frontend framework | Open | Next.js 16+ or TanStack Start 1.x | Frontend ADR |
 | D-07 | API style | Decided | Minimal APIs with one endpoint group per module, versioned by URL segment under `/api/v1`; ProblemDetails errors | [ADR-API-Style](../adr/ADR-API-Style.md), pull request #20 |
-| D-08 | Database engine and model | Open | TBD from the allowed set | Database ADR |
+| D-08 | Database engine and model | Decided | PostgreSQL 16 selected as the local/CI engine; EF Core/Npgsql 10.x and code-first migrations confirmed. The logical/physical model and hosted database remain separate open details. | Database ADR; PR #29 confirmations by George Neagoe, Petar Ivanov and Carlos Natera |
 | D-09 | Identity and authentication | Open | TBD from the allowed set | Authentication ADR |
 | D-10 | Caching approach | Open | TBD | Caching ADR |
 | D-11 | Hosting and deployment | Open | TBD | Hosting/deployment ADR |
