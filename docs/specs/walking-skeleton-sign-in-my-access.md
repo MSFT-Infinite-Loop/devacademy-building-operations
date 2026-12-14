@@ -50,7 +50,7 @@ Numbered for traceability from tests.
 11. **Given** any error, **when** the API responds, **then** the body is ProblemDetails with a correlation ID and no internals, in Development and Production configuration.
 12. **Given** an empty database, **when** the migration and seed run twice, **then** the second run changes nothing.
 13. **Given** a missing or invalid antiforgery token, **when** the browser calls sign-in or sign-out, **then** the API returns `400` ProblemDetails with the problem type `antiforgery-invalid` and a correlation ID, and no session is started or ended.
-14. **Given** a lease that is not in effect (Draft, Cancelled or Ended; past its end date, where the end date itself is already outside; or Terminated on or before its effective date), **when** its tenant requests their unit list or the unit, **then** the list omits the unit and the unit request returns `404`, even though the lease record and the person's Resident role assignment remain.
+14. **Given** a lease that is not in effect (Draft, Cancelled or Ended; Active on or after its end date; or Terminated on or after its effective date, where the current business date is compared with the exclusive end), **when** its tenant requests their unit list or the unit, **then** the list omits the unit and the unit request returns `404`, even though the lease record and the person's Resident role assignment remain.
 
 ## API contract
 
