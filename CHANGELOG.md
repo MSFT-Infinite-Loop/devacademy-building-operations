@@ -24,7 +24,8 @@ included, and the `v0.1.0` target for 10 December was not met.
 #### Known gaps
 
 - No backend is in `preview`. The sign-in and role endpoints exist only on feature
-  branches, and the walking-skeleton specification (#34) is still under review.
+  branches. The walking-skeleton specification (#34) was merged on 15 December, after
+  this checkpoint closed, and the implementation pull requests have not been opened.
 - CI, migration validation and the one-command stack smoke are not wired (#65 is open),
   and secret scanning with full-history coverage is not in place (#64, issue #17).
 - No Preview environment, published images or smoke evidence exist.
