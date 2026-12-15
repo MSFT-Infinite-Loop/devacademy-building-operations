@@ -1,12 +1,13 @@
 # ADR-00N: Authentication and authorization
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
+- **Accepted:** 2026-12-15; [team agreement](../team/decision-register.md#adr-acceptance-2026-12-15)
 - **Author(s):** Petar Ivanov
 - **Requirement IDs:** ARC-07, BE-C04, SEC-02, SEC-03, SEC-05, SEC-12, ARC-05, ARC-10, AI-06, M1-04, M1-05, M1-06, BE-A06, BE-A04
 - **Supersedes:** None
 - **Superseded by:** None
-- **Depends on:** frontend ADR (proposed: Next.js 16+ App Router, server-first rendering; this ADR's cookie topology and antiforgery transport must be agreed with it), hosting ADR (ADR-001, proposed: Azure Container Apps and Azure Container Registry; relevant points: HTTPS, domains, reverse proxy) and the jobs, outbox and real-time ADR (real-time connection revocation)
+- **Depends on:** [Frontend Framework ADR](ADR-Frontend-Framework.md) (Next.js App Router, server-first rendering, and direct API sign-in), [Hosting and Deployment ADR](ADR-00N-hosting-and-deployment.md) (HTTPS, domains, and reverse proxy), and [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) (real-time connection revocation)
 
 ## Context
 
@@ -53,12 +54,12 @@
 
 ## Decision
 
-**Proposed decision (pending team approval):** Option 1, with the rules below.
+**Decision:** Option 1, with the rules below.
 
 ### Session and cookie
 
 - Cookie authentication via Identity. `HttpOnly`, and `SecurePolicy = Always`.
-- `SameSite=Lax`. The browser is proposed to reach the API only on the same site as the web app, through the topology in the next section. If the API must be cross-site, the decision is revisited, because `SameSite=None` would raise CSRF exposure.
+- `SameSite=Lax`. The browser reaches the API on the same site as the web app, through the topology in the next section. If the API must be cross-site, the decision is revisited, because `SameSite=None` would raise CSRF exposure.
 - Values proposed in the table below.
 
 ### Sign-out and session invalidation (M1-01, SEC-02)
@@ -71,11 +72,11 @@ Clearing the cookie only stops one browser from sending it; another copy of the 
 - Acceptance test: sign in, keep a copy of the cookie, sign out, replay the copy on a protected endpoint and expect `401`; a second session for the same user still gets `200`.
 - Live connections opened with the signed-out session are closed (see Real-time connections).
 
-### Frontend topology (Next.js, proposed to the frontend and hosting owners)
+### Frontend topology (Next.js)
 
-The frontend draft proposes Next.js with server-first rendering, so pages are rendered by a Next.js server that fetches data from this API on the user's behalf, while interactive parts run in the browser. That shapes the auth design:
+The Frontend Framework ADR selects Next.js with server-first rendering, so pages are rendered by a Next.js server that fetches data from this API on the user's behalf, while interactive parts run in the browser. That shapes the auth design:
 
-1. **Single origin.** The browser sees one origin. A reverse proxy in front of the stack (to be agreed in the hosting ADR; the hosting ADR proposes Azure Container Apps, and whether its ingress can provide this single origin, with path routing, WebSocket support, forwarded headers and session affinity, or needs a proxy container is **not verified** and is a question for the hosting owner) sends `/api` and the real-time hub path to the API, and everything else to Next.js. This also gives SignalR a WebSocket path, which Next.js itself should not be relied on to proxy. This satisfies ARC-05 through a BFF-style arrangement: the cookie is `HttpOnly` and no token is ever visible to browser code.
+1. **Single origin.** The browser sees one origin. The ingress or reverse proxy sends `/api` and the real-time hub path to the API, and everything else to Next.js. This gives SignalR a WebSocket path without relying on Next.js as a proxy. Whether Azure Container Apps ingress can provide the necessary path routing, WebSocket support, forwarded headers, and session affinity without an extra proxy container is **not verified**. The session cookie stays `HttpOnly` and is not readable by browser code (ARC-05).
 2. **Server-side calls forward identity.** When the Next.js server calls the API for a page render, it forwards the user's session cookie and the original client address. It never uses a shared service credential, so the API still authorises as the real user (M1-05, M1-06). Next.js must not cache personalised responses across users, and the API sends `Cache-Control: no-store` on authenticated responses (see the API style ADR).
 3. **Trusted forwarding.** The API honours forwarded-address headers only from the known proxy and Next.js server (`KnownProxies` or `KnownNetworks`). Without this, every request appears to come from the Next.js server, which breaks per-client rate limiting and lockout partitioning. The limiter partitions by hashed username as well, so it still works if the address is unavailable.
 4. **CSRF.** Antiforgery validation and origin checks stay at the API for every unsafe cookie-authenticated request. For writes that the Next.js server relays (for example from a Server Action), it forwards the antiforgery cookie and `X-XSRF-TOKEN` header. Whether Next.js Server Actions' own origin check can stand in for the browser-side token is **not verified** and is raised with the frontend owner. The API does not rely on it.
@@ -118,7 +119,7 @@ Sign-in, invitation redemption, password-reset request and completion, antiforge
   1. **Address plus username.** The limiter partitions on the trusted client address combined with a hashed, normalised username. It limits that *pair* (one source guessing one account), not the address or the account on its own.
   2. **Address alone.** One source trying many usernames.
   3. **Account lockout.** Many addresses attacking one account.
-- **Shared across replicas?** No, not for the first two. The built-in ASP.NET Core rate limiter keeps its counters in each process's memory, so those limits apply per API replica and the effective ceiling grows with the replica count (the hosting ADR proposes up to 3). Thresholds are chosen as per-replica values and recorded with that caveat. Only the lockout is shared. A shared limiter (for example backed by Valkey) is not proposed now; revisit it if the replica count or evidence of abuse requires it.
+- **Shared across replicas?** No, not for the first two. The built-in ASP.NET Core rate limiter keeps its counters in each process's memory, so those limits apply per API replica and the effective ceiling grows with the replica count (the hosting ADR sets up to 3 for the v1 baseline). Thresholds are chosen as per-replica values and recorded with that caveat. Only the lockout is shared. A shared limiter (for example backed by Valkey) is not part of this design; revisit it if the replica count or evidence of abuse requires it.
 - `429` rejections set `Retry-After` explicitly from the lease metadata in `OnRejected`.
 - **Password reset (proposed decision: implement it, after the walking skeleton).** BE-A06 names password reset as an endpoint to protect, and it reuses the invitation token design below, so accounts can be recovered without an administrator. It is not part of `v0.1.0`. Reset request and completion are anonymous, antiforgery-protected and covered by the same limiter family (address plus hashed email for requests, address plus token for completion). Email delivery stays demo-safe: an isolated local development mailbox (smtp4dev or Mailpit, per the architecture policy), with no real mail in the one-command stack. Reset tokens, reset links and message bodies are never written to application or diagnostic logs (SEC-10), so a log sink is not an acceptable stand-in. Invitation redemption and any other abuse-prone endpoint use the same family, and rejections and lockouts are exported as OpenTelemetry metrics for the BE-A06 dashboard.
 - **Responses.** Every *failed* sign-in returns the same generic ProblemDetails, with the same shape and similar timing, whether the username is unknown, the password is wrong, or the account is inactive or locked. A *successful* sign-in is, of course, distinct. A password-reset request responds the same way, with similar timing, whether or not the account exists. Targeted-lockout abuse is a known trade-off, bounded by the rate limits.
@@ -164,7 +165,7 @@ Invite tokens are high-entropy and single-use, expire, and are revocable. They a
 
 ### Follow-up actions
 
-1. Agree the origin and cookie topology (the Next.js section above) with the frontend and hosting owners, including the reverse proxy.
+1. Confirm how the hosted ingress or reverse proxy implements the agreed single-origin cookie topology, including trusted forwarding.
 2. Fill in the table above and record the reasoning.
 3. Verify during implementation (**not yet done**): deactivation within the bound; a replayed copy of a signed-out session's cookie is rejected while another session for the same user still works; antiforgery on JSON endpoints; generic responses and `Retry-After` on `429`; a Next.js server-side render that forwards the cookie and client address, with the forwarded-header trust configured.
 4. Design the invite and reset flow, plus demo accounts for every role (DEL-02).
@@ -187,4 +188,4 @@ Invite tokens are high-entropy and single-use, expire, and are revocable. They a
 
 ## AI assistance
 
-GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Verification is tracked as implementation follow-up (see Follow-up actions) and is not a condition of this ADR. Human review is pending and will happen in the pull request.
+GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Team acceptance is recorded above. Verification is tracked as implementation follow-up (see Follow-up actions).

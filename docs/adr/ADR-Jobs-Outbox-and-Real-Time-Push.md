@@ -1,12 +1,13 @@
 # ADR-00N: Background jobs, transactional outbox and real-time push
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-25
+- **Accepted:** 2026-12-15; [team agreement](../team/decision-register.md#adr-acceptance-2026-12-15)
 - **Author(s):** Petar Ivanov
 - **Requirement IDs:** ARC-07, ARC-09, BE-C08, BE-C09, BE-C10, M7-01, BE-A03, BE-A04, BE-A05, BE-A06, FE-A03, M3-06, M4-10, M4-11, M5-08, M6-02, M6-04, M6-05, SEC-03, M1-05, M1-06, ARC-10, AI-06
 - **Supersedes:** None
 - **Superseded by:** None
-- **Depends on:** application architecture ADR (proposed: seven modules M1 to M7, module-led workflows, shared audit and outbox mechanics), database ADR (proposed: PostgreSQL; relevant points: row locking, unique constraints, transaction behaviour), caching ADR (Valkey is reused as the backplane), authn/authz ADR (cookie session, deactivation, Next.js topology), hosting ADR (ADR-001, [#19](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/19), proposed: Azure Container Apps and Azure Container Registry; relevant points: instance count including at least one always-running API replica, reverse proxy, sticky sessions), frontend ADR (proposed: Next.js with targeted refreshes; FE-A03 client behaviour)
+- **Depends on:** [Application Architecture ADR](ADR-Application-Architecture.md) (module ownership), PostgreSQL (D-08; locking, constraints, and transactions), [Caching ADR](ADR-Caching.md) (Valkey for L2 caching, not a backplane decision), [Authentication and Authorization ADR](ADR-Authentication-and-Authorization.md) (sessions and revocation), [Hosting and Deployment ADR](ADR-00N-hosting-and-deployment.md) (at least one running API replica and ingress), and [Frontend Framework ADR](ADR-Frontend-Framework.md) (targeted refreshes)
 
 ## Context
 
@@ -104,13 +105,13 @@ Also relevant: BE-C10 (graceful shutdown, structured logs with correlation IDs),
 
 ## Decision
 
-**Proposed decision (pending team approval):** A1 + B1 + C1 + D1 + E1 (E1 conditional on a compatibility test), with the rules below.
+**Decision:** A1 + B1 + C1 + D1, with the rules below. E1 is the scale-out candidate, conditional on compatibility and two-instance tests.
 
 ### Host and scheduler (ARC-09, BE-C08)
 
 1. Jobs and the outbox dispatcher run inside the API host as `BackgroundService`s. Job logic lives in plain classes that do not depend on the host, so it can move to a worker container later. Revisit A2 if measurements or the hosting ADR require it.
-   - **Module ownership:** following the application architecture draft (the module that owns the outcome leads the workflow), each job's code lives in its owning module: M3 (lease jobs), M4 (SLA escalation, auto-close), M5 (overdue statements) and M6 (announcement publish and expiry). The scheduler, lease, outbox and audit mechanics are shared infrastructure, not business logic. M6 creates the inbox notification after commit, as a consumer of the outbox.
-   - **Instances:** the hosting ADR ([#19](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/19), proposed) uses Azure Container Apps, which can run several replicas. **Dependency on the hosting ADR:** because jobs and the outbox dispatcher run inside the API, at least one API replica must keep running when there is no traffic; scale-to-zero would stop scheduled jobs and outbox delivery. The hosting draft already proposes this (API minimum replicas: 1). Leases and idempotence keep job runs safe, and the sticky-session or WebSockets-only rule for SignalR applies when more than one replica runs.
+   - **Module ownership:** following the application architecture ADR (the module that owns the outcome leads the workflow), each job's code lives in its owning module: M3 (lease jobs), M4 (SLA escalation, auto-close), M5 (overdue statements) and M6 (announcement publish and expiry). The scheduler, lease, outbox and audit mechanics are shared infrastructure, not business logic. M6 creates the inbox notification after commit, as a consumer of the outbox.
+   - **Instances:** the hosting ADR selects Azure Container Apps, which can run several replicas. **Dependency on the hosting ADR:** at least one API replica must keep running when there is no traffic; scale-to-zero would stop scheduled jobs and outbox delivery. The hosting ADR sets the API minimum to 1. Leases and idempotence keep job runs safe, and the sticky-session or WebSockets-only rule for SignalR applies when more than one replica runs.
 2. Hosted services are singletons, so each run or batch creates its own DI scope (or uses a `DbContext` factory). Cancellation from the stopping token is treated as normal shutdown; only unexpected failures are logged and retried. Each loop body catches and logs exceptions, so one failing job does not stop the others. The host behaviour on an unhandled exception is confirmed during implementation.
 3. **Schedule rules:** every job has a documented interval, initial-run behaviour, maximum tolerated delay and restart catch-up rule (a job that was missed while the host was down runs on start). `PeriodicTimer` gives no cron or misfire semantics, so these rules are explicit. All stored and compared times are UTC; scheduled user input (announcement publish and expiry) is converted to UTC before it is stored. Jobs use an injected `TimeProvider`, so time rules are tested with a fake clock.
 4. **Run history:** a `job_runs` record (job name, start, end, outcome, counts, correlation ID) gives "last run and outcome" and feeds a read-only admin view. It is operational history only, **not** the audit trail.
@@ -146,7 +147,7 @@ Also relevant: BE-C10 (graceful shutdown, structured logs with correlation IDs),
 3. **Pushes are hints.** A push is a generic refresh signal. It includes a resource id only where that resource's existence is authorised for that recipient, and the client refetches through the normal authorised API, which applies object-level checks (M1-05, M1-06, SEC-03).
 4. **Connect-time checks:** on connection the server loads the user's current `IsActive` state and assignments from the database and rejects inactive users, rather than trusting claims cached in the cookie.
 5. **Revocation across instances.** SignalR caches the principal for the connection's life and does not revalidate it, and a process-local connection registry does not reach connections on other instances. Deactivation and scope or role changes therefore publish a revocation event to **every** API instance (through the backplane or the outbox), and each instance aborts that user's local connections. The client reconnects and is re-evaluated. A maximum connection lifetime and `CloseOnAuthenticationExpiration` bound any gap. A two-instance test proves a deactivated user with a still-valid cookie stops receiving pushes within the agreed bound.
-6. **Client behaviour (FE-A03):** push is best-effort; reconnect with backoff, reconcile through a refetch, and fall back to polling. The server does not promise replay. The frontend draft's "targeted refresh" of the affected lists, counts and the notification badge is the intended consumer of a push hint, so the event catalogue (follow-up 4) maps each hint to the data it refreshes.
+6. **Client behaviour (FE-A03):** push is best-effort; reconnect with backoff, reconcile through a refetch, and fall back to polling. The server does not promise replay. The frontend ADR's "targeted refresh" of the affected lists, counts and the notification badge is the intended consumer of a push hint, so the event catalogue (follow-up 4) maps each hint to the data it refreshes.
    - **Path:** the browser reaches the hub through the single-origin reverse proxy described in the auth ADR. Next.js itself is not relied on to proxy WebSockets.
 7. **Scale-out design (documented, BE-A04):** a Valkey backplane with sticky sessions, or WebSockets-only clients with `SkipNegotiation`. It is a **candidate** until a version-pinned compatibility test and a two-instance test pass. Azure SignalR Service is documented as the hosted alternative.
 8. **Observability (BE-A06):**
@@ -197,4 +198,4 @@ Also relevant: BE-C10 (graceful shutdown, structured logs with correlation IDs),
 
 ## AI assistance
 
-GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Verification is tracked as implementation follow-up (see Follow-up actions) and is not a condition of this ADR. Human review is pending and will happen in the pull request.
+GitHub Copilot (Claude) researched the cited documentation and repositories and drafted this ADR. A second AI review pass critiqued earlier versions and its findings were fixed; later edits (four-person scope, alignment with the frontend, architecture, hosting and database drafts) were not separately reviewed. The claims about platform behaviour come from documentation and source reading, and no code was built or run for this ADR, so none is verified by experiment. Team acceptance is recorded above. Verification is tracked as implementation follow-up (see Follow-up actions).
