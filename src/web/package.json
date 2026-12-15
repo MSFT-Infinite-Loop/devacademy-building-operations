@@ -7,11 +7,13 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
+    "dev:proxy": "next dev --hostname 0.0.0.0 --port 3000",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
     "typecheck": "next typegen && tsc --noEmit",
     "lint": "eslint .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:auth": "node --test tests/auth.test.mjs"
   },
   "dependencies": {
     "cn": "0.5.2",

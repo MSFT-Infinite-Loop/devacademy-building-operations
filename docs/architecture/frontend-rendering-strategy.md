@@ -1,11 +1,12 @@
 # Frontend rendering strategy
 
-**Requirements:** FE-C02, FE-C03. **Scope:** current scaffold for [#12](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/12).
+**Requirements:** FE-C02, FE-C03. **Scope:** walking-skeleton frontend for [#59](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/59).
 
-| Route           | Who      | Rendering                                           | Data freshness      | Why                                                                                                           |
-| --------------- | -------- | --------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `/`             | Everyone | Static App Router redirect; server component only   | No application data | Route visitors to `/sign-in` without a fetch or client guard.                                                 |
-| `/sign-in`      | Everyone | Prerendered; server components only in the scaffold | No application data | Serve a fast public layout. The future interactive form will add a client boundary for direct API submission. |
-| Unmatched paths | Everyone | Framework-provided static 404                       | No application data | Report missing routes without loading product data.                                                           |
+| Route           | Who       | Rendering                                           | Data freshness                 | Why                                                                        |
+| --------------- | --------- | --------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------- |
+| `/`             | Everyone  | Static App Router redirect                          | No application data            | Route visitors to `/sign-in` without a fetch or client guard.              |
+| `/sign-in`      | Everyone  | Prerendered shell with a client form                | Fresh token on each attempt    | Render a public page; the browser submits directly to the same-origin API. |
+| `/my-access`    | Signed in | Personalized SSR, with a client button for sign-out | Per-request API read; no store | Render the real user's roles and scope and redirect signed-out visitors.   |
+| Unmatched paths | Everyone  | Framework-provided static 404                       | No application data            | Report missing routes without loading product data.                        |
 
-**Planned, not implemented:** `/my-access` will be personalized SSR, fetching `/api/v1/me` per request and keeping the response out of shared caches. The API authorizes the request. Sign-out is a browser-to-API action. The scaffold does not yet satisfy the personalized SSR or interactive map parts of FE-C02.
+The sign-out component performs a direct browser-to-API write. Only the server component forwards the session cookie for `/api/v1/me`; no session or access data enters a shared cache. The interactive map and other routes are outside this walking-skeleton slice.

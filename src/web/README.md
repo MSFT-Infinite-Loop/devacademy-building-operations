@@ -1,6 +1,6 @@
-# Building Operations web scaffold
+# Building Operations web
 
-This scaffold supports the walking skeleton ([#12](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/12)). It follows the direction in the [frontend ADR](../../docs/adr/ADR-Frontend-Framework.md) without changing that ADR's status. `/sign-in` shows a disabled layout: the app cannot collect credentials, call auth endpoints, or start a session. The protected **My access** route is not implemented.
+This frontend implements the local walking-skeleton flow in [#59](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/59): sign in, see **My access**, and sign out. It follows the [walking-skeleton spec](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/34) and the [frontend ADR](../../docs/adr/ADR-Frontend-Framework.md) without changing their decision status.
 
 ## Run locally
 
@@ -11,21 +11,35 @@ npm ci
 npm run dev
 ```
 
-Open <http://127.0.0.1:3000/sign-in>. The loopback HTTP server is for standalone layout development only, not for cookie or sign-in testing.
+Open <http://127.0.0.1:3000/sign-in> for layout development. This loopback HTTP server is not the sign-in entry point.
+
+### Test sign-in over local HTTPS
+
+1. Start the API, database, seed, and Caddy using the [backend setup instructions and pinned revision](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/f7f764e8ee4ac6b095af973a220fe7c1b7ef41d3/src/api/README.md#run-the-stack). Use only those synthetic accounts.
+2. From this directory run `npm run dev:proxy`. This opt-in command listens on all interfaces at port 3000 so the local proxy container can reach Next.js. If port 3000 is already in use, it fails rather than starting on a port Caddy isn't using. Use it on a trusted network and stop it when finished. If Podman cannot reach the host by its default name, follow the backend README's `WEB_UPSTREAM` instructions.
+3. Open <https://localhost:8443/sign-in> with the local Caddy certificate verified. Sign in, check the role and scope on **My access**, then sign out. Reopening `/my-access` must redirect to `/sign-in`.
+
+The server-side `/api/v1/me` read defaults to `http://127.0.0.1:5080` during development. A production-mode server needs an explicit `API_INTERNAL_ORIGIN` in its environment, and `npm start` still binds to loopback by default. This is a server-only origin, not a browser URL. Plain HTTP is only accepted for loopback; a non-loopback origin must be HTTPS. Hosting and trusted forwarding rules are separate decisions.
+
+### Checks
 
 ```text
+npm run test:auth
 npm run format:check
 npm run lint
 npm run typecheck
 npm run build
-npm start
 ```
 
-`npm start` serves the production build. The formatting, lint, type and build scripts are available for CI integration; this scaffold does not configure CI.
+`npm start` serves the production build. `test:auth` checks the frontend contract and auth request behavior without a server; it does not replace the real HTTPS smoke test. These scripts are available for CI integration; this change does not configure CI.
+
+Local [#59](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/issues/59) verification (14 December 2026): Playwright ran through Caddy against backend `f7f764e`. All four synthetic roles could sign in, see their own access, and sign out. Signed-out visits redirected, keyboard input worked, invalid credentials returned a generic error, and an antiforgery rejection left the session active and required an explicit retry. On 15 December, the manual Resident check showed Unit 4B and redirected to sign-in when revisiting **My access** after sign-out. Neither check was hosted or run in CI, and neither was a full accessibility test.
 
 ## Integration boundary
 
-The [pinned OpenAPI](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/5fcf33d6b7fe1ab420359557f44fd3630f17856a/src/api/InfiniteLoop.Api/openapi/v1.json) exposes `GET /api/v1/system/info`, not sign-in, sign-out, or `/me`. Once the identity contract is published, types should come from the committed OpenAPI document. The [walking-skeleton spec](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/34) and its review threads describe the proposed browser-to-API antiforgery flow and local HTTPS routing. This scaffold adds no Next.js API relay or mock session.
+The [pinned auth OpenAPI](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/f7f764e8ee4ac6b095af973a220fe7c1b7ef41d3/src/api/InfiniteLoop.Api/openapi/v1.json) describes the four endpoints used here. The frontend types the small part of that contract it consumes and validates the personalized response at runtime. Email follows the current API contract, not a final sign-in identifier decision.
+
+The browser sends sign-in and sign-out straight to the API with a fresh antiforgery token before each write. Next.js does not relay those writes or read the session cookie in browser code. Its server reads **My access** using only the requesting user's session, with caching disabled. The API remains responsible for authorization. No passwords, session values, or antiforgery tokens are stored by the frontend.
 
 See the [Rendering Strategy Table](../../docs/architecture/frontend-rendering-strategy.md) for current routes.
 
