@@ -13,7 +13,7 @@ This repository is in pre-inception setup.
 - Package ownership: TBD
 - Advanced packages: TBD
 - Product branding: TBD
-- Application architecture and technology choices: TBD through ADRs
+- Application architecture and technology choices: see the [team decision register](docs/team/decision-register.md) for accepted and open decisions
 - Kick-off and release dates: TBD
 
 The official capstone requirements document is authoritative. Derived summaries and AI packs must not replace it.
