@@ -13,9 +13,15 @@ Repository-local AI customizations should make recurring engineering artifacts c
 - Never fabricate approvals, work history, evidence, tests, effort, or journal content.
 - Require human review before remote writes, releases, permissions, hosting, or jury communications.
 
-## Current pilot
+## Prompt library
 
-The [Feature Specification prompt](../../../.github/prompts/feature-spec.prompt.md) is the first pilot. A prompt is appropriate because it performs one focused task and is portable across current VS Code Copilot environments.
+In VS Code Copilot Chat, type `/` and select a prompt. Each one returns a draft in chat for human review; it does not edit files or write to GitHub.
+
+| Prompt | Use it to draft |
+| --- | --- |
+| [Feature Specification](../../../.github/prompts/feature-spec.prompt.md) | A major-feature specification before AI-assisted implementation (AI-03). |
+| [Risk-Based Test Plan](../../../.github/prompts/risk-based-test-plan.prompt.md) | A test plan that maps risks to test cases and expected evidence (QA-01, AI-05). |
+| [User Story](../../../.github/prompts/user-story.prompt.md) | A requirement-linked story with scope, acceptance criteria, and test expectations (PRC-02). |
 
 ## Proposed priority
 
