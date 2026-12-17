@@ -1,7 +1,8 @@
 # ADR-00N: Frontend Framework
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-23
+- **Accepted:** 2026-12-15; [team agreement](../team/decision-register.md#adr-acceptance-2026-12-15)
 - **Author(s):** Carlos Natera
 - **Requirement IDs:** `ARC-07`, `FE-C01`, `FE-C02`, `FE-C03`, `FE-C04`, `FE-C05`, `FE-C07`, `FE-C08`, `FE-C10`, `FE-A01`–`FE-A04`, `FE-A05`, `FE-A06`, `PX-01`, `ARC-04`, `ARC-05`, `ARC-10`, `SEC-05`, `SEC-12`, `OPS-C04`
 - **Supersedes:** None
@@ -76,7 +77,7 @@ This ADR covers the framework (`D-06`), rendering, role layouts and route protec
 
 ### Framework
 
-**Use Next.js 16+ with App Router, React 19.2+, and strict TypeScript, subject to team review.**
+**Use Next.js 16+ with App Router, React 19.2+, and strict TypeScript.**
 
 Both options can support the workflows that matter. TanStack Start's built-in URL filter validation is useful, but a shared helper can cover that need in Next.js. The board's rollback after a rejected edit and refresh after a live update are not reasons to favor Start: both frameworks can use TanStack Query, and this ADR does not choose it. Both can stream the manager dashboard; Next.js offers a direct way to do so and more resources to help the team learn, debug, and self-host the app. That makes Next.js the better fit for this team, not a claim that it is faster or more reliable.
 
@@ -96,24 +97,24 @@ Check access at protected routes and where they load protected data. Hiding link
 
 **Use a typed API client** for frontend calls, preferably generated from the backend's versioned OpenAPI document when available (`FE-C04`). Never store access tokens in browser storage (`ARC-05`). The API authorizes the user on both request paths:
 
-- **The browser calls the API directly.** On signed-in requests, the browser sends its session cookie to the API through the proposed same-origin proxy. Next.js does not relay the request.
+- **The browser calls the API directly.** On signed-in requests, the browser sends its session cookie to the API through the same-origin proxy. Next.js does not relay the request.
 - **Next.js renders a protected page.** The browser sends the session cookie to Next.js with the page request. To load the page data, Next.js forwards that cookie on a separate server-side API read. It uses the requesting user's session, not a shared service identity.
 
-Keep personalized pages and their API responses out of shared Next.js caches. Use shared caching only for content agreed safe to share with the API and caching owners. The [API-style](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/20) and [backend caching](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/22) proposals inform this boundary without choosing the frontend cache implementation.
+Keep personalized pages and their API responses out of shared Next.js caches. Use shared caching only for content agreed safe to share with the API and caching owners. The [API Style](ADR-API-Style.md) and [Caching](ADR-Caching.md) ADRs inform this boundary without choosing the frontend cache implementation.
 
 ### Sign-in request path
 
-**Submit sign-in from the browser to the API through the proposed same-origin reverse proxy, without a Next.js relay.** Next.js serves the sign-in page. The form sends the API's required antiforgery token, shows pending state and sign-in errors, and navigates after success. The API validates credentials, retains its antiforgery and rate-limit checks (`SEC-05`, `SEC-12`), and sends the session cookie to the browser. The cookie's scope must cover both page and API requests under the public address.
+**Submit sign-in from the browser to the API through the same-origin reverse proxy, without a Next.js relay.** Next.js serves the sign-in page. The form sends the API's required antiforgery token, shows pending state and sign-in errors, and navigates after success. The API validates credentials, retains its antiforgery and rate-limit checks (`SEC-05`, `SEC-12`), and sends the session cookie to the browser. The cookie's scope must cover both page and API requests under the public address.
 
 A Next.js Server Action could handle submission and redirect on the server, including supporting submission before the browser's JavaScript loads. For this flow, the form can handle the API result directly. That avoids an extra internal request and removes the need for Next.js to relay the request context or the API's `Set-Cookie` response during sign-in.
 
 **Use only a trusted client address for sign-in rate limiting (`SEC-12`).** The public proxy discards untrusted forwarded-address information and supplies the client address it establishes. The API accepts forwarded addresses only from configured hops so it does not treat different client addresses as one proxy address. An address does not replace account-level protections. Next.js does not forward the address for direct sign-in. If it later relays a request whose API policy needs the client address, it must preserve only the proxy-established address, and the API must explicitly trust that Next.js hop.
 
-Reconcile this choice with the Next.js relay described in the [Authentication and Authorization proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/23), including the cookie scope and antiforgery flow. The [Hosting and Deployment ADR](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/19) still needs to identify the proxy and confirm that it can route the web app and API under one public address and supply the trusted client address. This choice does not set rate-limit thresholds or determine the submission path for other forms.
+The [Authentication and Authorization ADR](ADR-Authentication-and-Authorization.md) also uses direct API sign-in, and only considers a Next.js relay for other writes. The [Hosting and Deployment ADR](ADR-00N-hosting-and-deployment.md) leaves the exact hosted proxy open; verify that it can route the web app and API under one public address and supply the trusted client address. This choice does not set rate-limit thresholds or determine the submission path for other forms.
 
 ### Antiforgery on writes
 
-**Keep antiforgery validation at the API for writes in the cookie-based flow (`SEC-05`).** On a direct API write, the browser sends the required cookies and supplies the antiforgery request token in the header proposed by the auth ADR (`X-XSRF-TOKEN`). If a Next.js Server Action or Route Handler relays a write, it forwards the relevant session and antiforgery cookies and sends the token supplied with the submission in that same API header. The [Next.js Server Action origin check](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverActions#allowedorigins) is an additional safeguard, not a replacement for API validation.
+**Keep antiforgery validation at the API for writes in the cookie-based flow (`SEC-05`).** On a direct API write, the browser sends the required cookies and supplies the antiforgery request token in the API's `X-XSRF-TOKEN` header. If a Next.js Server Action or Route Handler relays a write, it forwards the relevant session and antiforgery cookies and sends the token supplied with the submission in that same API header. The [Next.js Server Action origin check](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverActions#allowedorigins) is an additional safeguard, not a replacement for API validation.
 
 ### Forms and validation
 
@@ -127,11 +128,11 @@ Revisit [React Hook Form](https://react-hook-form.com/docs/usefieldarray) only i
 
 **After an ordinary successful save, refresh the current view in place without reloading the browser tab. Use targeted refreshes for live work-order updates and the notification badge.** This avoids tracking every dependency on simple pages while keeping frequent updates from redoing unrelated work. Add other targeted cases only when there is a clear benefit.
 
-**Treat a live update as a hint to fetch fresh data (`FE-A03`).** The [jobs, outbox, and real-time ADR](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28) proposes SignalR. With that design, the signed-in browser connects to the API's hub through the same public proxy, not through Next.js. The API sends an event type and only the IDs the recipient may see, not the record contents. The browser then fetches the affected data from the normal API, which checks access as usual.
+**Treat a live update as a hint to fetch fresh data (`FE-A03`).** The [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) selects SignalR. With that design, the signed-in browser connects to the API's hub through the same public proxy, not through Next.js. The API sends an event type and only the IDs the recipient may see, not the record contents. The browser then fetches the affected data from the normal API, which checks access as usual.
 
 Define affected data once per live feature and use the same rule for a confirmed local edit and an authorized live update from another user's edit. For example, when the 4B work order moves from **Assigned** to **In Progress**, refresh the affected work-order lists and counts so the card drops out of the **Assigned** list, not just changes its label. An incoming notification refreshes the badge without refreshing the page underneath it. Revalidate affected frontend cache entries when needed; refreshing a view alone does not invalidate its underlying caches (`FE-A02`).
 
-The work-order board can show a move before the API confirms it. If the API rejects the move because the order has changed, undo the move and let the user refresh or reconcile with the current state (`FE-A04`). If the API-style proposal is accepted, the edit sends the version it was based on using `If-Match`, and a stale edit returns `412 Precondition Failed`.
+The work-order board can show a move before the API confirms it. If the API rejects the move because the order has changed, undo the move and let the user refresh or reconcile with the current state (`FE-A04`). Under the API Style ADR, the edit sends the version it was based on using `If-Match`, and a stale edit returns `412 Precondition Failed`.
 
 ### Failure recovery
 
@@ -183,4 +184,4 @@ The pending checks below are implementation follow-ups, not conditions for accep
 
 ## AI assistance
 
-GitHub Copilot helped compare the options and draft this record. Framework, form, profiling, and component-library capabilities were checked against the maintainers' documentation. The frontend owner discussed the proposed framework, rendering, role layouts, sign-in path, forms, refresh and recovery, performance, and component library. Team review of the revisions and implementation checks are pending.
+GitHub Copilot helped compare the options and draft this record. Framework, form, profiling, and component-library capabilities were checked against the maintainers' documentation. The frontend owner discussed the proposed framework, rendering, role layouts, sign-in path, forms, refresh and recovery, performance, and component library. Team acceptance is recorded above; the listed implementation checks remain follow-ups.

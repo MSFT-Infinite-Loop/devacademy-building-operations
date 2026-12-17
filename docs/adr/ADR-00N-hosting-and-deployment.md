@@ -1,7 +1,8 @@
 # ADR-00N: Hosting and deployment strategy (Azure Container Apps + ACR)
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-26
+- **Accepted:** 2026-12-15; [team agreement](../team/decision-register.md#adr-acceptance-2026-12-15)
 - **Author(s):** Didier Gbenou
 - **Requirement IDs:** ARC-07, OPS-C04, OPS-C05, OPS-C06, OPS-C08, OPS-C09, OPS-A01, OPS-A02, OPS-A04
 - **Supersedes:** None
@@ -100,7 +101,7 @@ This does not replace OPS-C04 local development: the full stack remains runnable
 
 - Web app container (ACA),
 - API container (ACA),
-- Background worker (ACA app or API-hosted jobs, see replica constraints below),
+- API-hosted jobs and outbox dispatcher (see the [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) and replica constraints below),
 - Valkey cache container app (internal ingress only; Redis service is excluded by policy),
 - Managed PostgreSQL hosting (preferred) or explicitly documented temporary containerized DB only for short-lived preview cases,
 - Blob storage account for media/documents,
@@ -126,7 +127,7 @@ This does not replace OPS-C04 local development: the full stack remains runnable
 
 ### Release approval model on GitHub Free public repository
 
-The repository is now public under the visibility exception recorded in [Charter/governance PR #30](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/30). GitHub Free public repositories support environment required reviewers, so the former private-repository feature limitation no longer applies. This ADR remains Proposed, and its proposed Release approval model is unchanged:
+The repository is now public under the visibility exception recorded in [Charter/governance PR #30](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/30). GitHub Free public repositories support environment required reviewers, so the former private-repository feature limitation no longer applies. The accepted Release approval model is:
 
 - mandatory release PR approvals per branch policy,
 - manual `workflow_dispatch` release deployment run initiated by the release captain after PR merge,

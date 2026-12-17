@@ -6,7 +6,7 @@
 - **Requirement IDs:** ARC-07, BE-C01, BE-C02, BE-C03, BE-C05, BE-A01, BE-A03, BE-A06, ARC-01, ARC-03, ARC-08, ARC-10, AI-06, SEC-04, SEC-11
 - **Supersedes:** None
 - **Superseded by:** None
-- **Depends on:** frontend ADR (proposed: Next.js 16+ App Router, server-first rendering, so both the Next.js server and the browser call this API), application architecture ADR (proposed: seven modules M1 to M7), database ADR (proposed: PostgreSQL; relevant points: concurrency tokens), hosting ADR (ADR-001, proposed: Azure Container Apps and Azure Container Registry; relevant points: what "Release environment" means in practice)
+- **Depends on:** [Frontend Framework ADR](ADR-Frontend-Framework.md) (Next.js with server-first rendering; both Next.js and the browser call this API), [Application Architecture ADR](ADR-Application-Architecture.md) (M1-M7 module boundaries), PostgreSQL (D-08; concurrency mechanism tracked in the database ADR), and [Hosting and Deployment ADR](ADR-00N-hosting-and-deployment.md) (Preview and Release on Azure Container Apps)
 
 ## Context
 
@@ -59,7 +59,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
 
 **Decision (accepted through the approving reviews of Carlos Natera and Didier Gbenou on pull request #20, merged on 2026-11-27):** Option 1.
 
-1. **Style:** Minimal APIs with one `MapGroup` per module (the seven modules M1 to M7 of the application architecture draft, once accepted), versioned by URL segment (`/api/v1/...`) using route groups only. No API-versioning package is proposed, which avoids an extra dependency.
+1. **Style:** Minimal APIs with one `MapGroup` per module (M1-M7, as defined in the application architecture ADR), versioned by URL segment (`/api/v1/...`) using route groups only. No API-versioning package is proposed, which avoids an extra dependency.
 2. **Errors:**
    - `AddProblemDetails()`, `UseExceptionHandler()` and `UseStatusCodePages()` are placed early, so they wrap routing, authentication, authorization and endpoints.
    - One `IExceptionHandler` maps domain exceptions to `409` or `422`.
@@ -74,10 +74,10 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
    - The interactive UI (Scalar or Swagger UI, one of them) is mapped only in the Development environment, never in Release.
 5. **Creation:** `TypedResults.Created(location, body)`.
 6. **Concurrency contract (BE-A01):** responses for work orders, leases and statements carry an `ETag` derived from the database concurrency token; updates require `If-Match`. A stale write returns `412 Precondition Failed`, and a missing `If-Match` returns `428 Precondition Required`. Every such conflict is returned as ProblemDetails. The token mechanism depends on the database ADR (for PostgreSQL the candidates are the `xmin` system column or an explicit version column). The contract is described in the OpenAPI document and covered by stale-write tests.
-7. **Idempotency (BE-A03):** payment endpoints accept an `Idempotency-Key` header. A repeated key with the same request returns the original result without a second effect. The same key with a different request (for example a different payment amount) is rejected with `422`, not answered with the earlier confirmation, and a repeat that arrives while the first request is still being processed gets `409`. The key store and its rules are defined in the jobs, outbox and real-time ADR ([#28](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28), proposed and still open): a store keyed `(userId, endpoint, key)` that holds a hash of the request, the stored response and an expiry, written in the payment transaction. Those rules are a dependency of the payment endpoints.
+7. **Idempotency (BE-A03):** payment endpoints accept an `Idempotency-Key` header. A repeated key with the same request returns the original result without a second effect. The same key with a different request (for example a different payment amount) is rejected with `422`, not answered with the earlier confirmation, and a repeat that arrives while the first request is still being processed gets `409`. The key store and its rules are defined in the [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md): a store keyed `(userId, endpoint, key)` that holds a hash of the request, the stored response and an expiry, written in the payment transaction. Those rules are a dependency of the payment endpoints.
 8. **Rate limiting (BE-A06):** `429` responses are ProblemDetails with a `Retry-After` header.
 9. **Cache headers:** authenticated responses are sent with `Cache-Control: no-store` unless an endpoint is explicitly designated cacheable, so the Next.js data cache or any proxy cannot share personalised responses between users.
-10. **Consumers:** the Next.js server and the browser consume the same API and the same ProblemDetails shape, including `412`, `428` and `429` with `Retry-After`. A typed client generated from the committed OpenAPI document is proposed to the frontend owner, so contract changes show up as build errors.
+10. **Consumers:** the Next.js server and the browser consume the same API and the same ProblemDetails shape, including `412`, `428` and `429` with `Retry-After`. The frontend ADR adopts a typed client, preferably generated from the committed OpenAPI document when available.
 11. **API conventions (ARC-08):** the shared rules for naming, versions, pagination, filtering and sorting, errors, ETag and idempotency headers, dates and money are drafted in [`docs/architecture/api-conventions.md`](../architecture/api-conventions.md). This ADR decides the style; that document holds the detailed conventions, which the team extends during implementation.
 
 ### Open points (tracked in follow-up actions, not decided here)
@@ -107,7 +107,7 @@ The team is now four people, and BE Advanced is mandatory for a team of four, so
 3. Choose Scalar or Swagger UI (package licences are verified, see Evidence).
 4. Agree the versioning policy (what counts as a breaking change).
 5. Verify during implementation (**not yet done**): ETag and `If-Match` over a database concurrency token, returning `412` on a stale write, and idempotent replay with `Idempotency-Key`. Confirm with the database ADR owner which concurrency mechanism is available.
-6. Background jobs, the outbox and real-time push (ARC-09, BE-C08, BE-A03, BE-A04) are proposed in `ADR-Jobs-Outbox-and-Real-Time-Push.md`. The `Idempotency-Key` store and replay rules are defined there.
+6. The [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md) covers ARC-09, BE-C08, BE-A03 and BE-A04 and defines the `Idempotency-Key` store and replay rules.
 7. Data access and migrations (EF Core with Npgsql, one shared process for applying schema changes agreed with the database owner, BE-C06) are not decided here and are proposed as a separate ADR.
 8. Review and extend the API conventions draft with the frontend and database owners (identifier format, money representation, ProblemDetails `type` URIs).
 

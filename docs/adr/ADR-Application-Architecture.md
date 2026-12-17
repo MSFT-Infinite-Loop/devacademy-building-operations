@@ -1,7 +1,8 @@
 # ADR-00N: Application Architecture - Module Boundaries and Workflows
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-23
+- **Accepted:** 2026-12-15; [team agreement](../team/decision-register.md#adr-acceptance-2026-12-15)
 - **Author(s):** Carlos Natera
 - **Requirement IDs:** `ARC-01` to `ARC-04`, `ARC-06`, `M1-02`, `M1-03`, `M1-04`, `M1-05`, `M2-02`, `M3-01`, `M3-05`, `M6-05`, `M7-01` to `M7-05`, `BE-C06`, `BE-A03`, `DB-A01`
 - **Supersedes:** None
@@ -56,11 +57,11 @@ Use seven logical modules mapped one-to-one to M1-M7. These are ownership bounda
 | Floor-map use case (application layer) | M2 layout, availability, and map-status rules; M3 occupancy facts; M4 work-order facts | Gather the facts and apply M2's rules without making M2 call M3 or M4. |
 | Authorization handlers (application layer) | M1 account and scoped role grants; M2 unit and building scope; M3 resident relationships through ownership, leases, or household membership | Check access to the requested resource. |
 
-**Enforce access at the API boundary.** The API invokes shared application-layer authorization handlers outside M1. They use the contracts above as needed to check the role, scope, and relationship to the requested resource. A Resident role grant alone does not establish that relationship, and M1 does not need to depend on M2 or M3. The [Authentication and Authorization proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/23) covers how the API implements these checks.
+**Enforce access at the API boundary.** The API invokes shared application-layer authorization handlers outside M1. They use the contracts above as needed to check the role, scope, and relationship to the requested resource. A Resident role grant alone does not establish that relationship, and M1 does not need to depend on M2 or M3. The [Authentication and Authorization ADR](ADR-Authentication-and-Authorization.md) covers how the API implements these checks.
 
 **Let the module that owns the primary business action lead the workflow.** If it needs another module's result to finish, use that module's contract. If a separate action can happen afterward, the originating workflow need not wait for it. For the 4B leak, M4 leads the work-order action. Shared mechanics commit the work order, required history, audit record, and outbox entry together. After commit, M6 creates the manager's inbox notification, and delivery can be retried without creating duplicates (`M6-05`). Use a separate coordinator when there is no clear workflow owner or when a direct call would create a cycle, not merely because the workflow involves audit or notifications.
 
-Scheduled jobs follow the same rule: the module that owns the outcome owns the job logic, while scheduling, job leases, and outbox dispatch are shared infrastructure (see the [Jobs, Outbox and Real-Time Push proposal](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/28)).
+Scheduled jobs follow the same rule: the module that owns the outcome owns the job logic, while scheduling, job leases, and outbox dispatch are shared infrastructure (see the [Jobs, Outbox and Real-Time Push ADR](ADR-Jobs-Outbox-and-Real-Time-Push.md)).
 
 ## Consequences
 
@@ -79,4 +80,4 @@ Scheduled jobs follow the same rule: the module that owns the outcome owns the j
 
 ## AI assistance
 
-GitHub Copilot helped compare alternatives, draft this record, and incorporate [PR #27 review feedback](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/27). The changes were checked against the working specification and the linked ADR proposals. The rationale and requirements mapping still need independent team review before acceptance.
+GitHub Copilot helped compare alternatives, draft this record, and incorporate [PR #27 review feedback](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/pull/27). The changes were checked against the working specification and the linked ADR proposals. Team acceptance is recorded above; the listed implementation checks remain follow-ups.
