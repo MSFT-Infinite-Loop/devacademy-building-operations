@@ -6,7 +6,7 @@
 - **Requirement IDs:** M1-01, M1-02, M1-03, M1-04 (seeded accounts only, no self-registration), M1-05, M1-06, FE-C01, FE-C02, BE-C01, BE-C04, BE-C10, BE-C11, DB-C01, DB-C02, OPS-C03, OPS-C04, SEC-02, SEC-03, SEC-05, SEC-12, PX-08 (partial), OWN-04, AI-03
 - **Package owner:** Cross-cutting (package ownership is not yet agreed; owners below are proposals)
 
-Status of the ADRs this spec relies on (15 December): the API style ADR is Accepted. The authentication, frontend, application architecture, hosting, caching and jobs ADRs are also Accepted, as recorded in the [team decision register](../team/decision-register.md#adr-acceptance-2026-12-15). The PostgreSQL engine decision (D-08) is recorded, but the database ADR (#29) remains open, and the data model v0 (#39) is still a draft, not an accepted schema. Where this spec relies on an ADR, the dependency is named. If an ADR changes, this spec changes with it. No implementation is opened for review until the required ADRs are accepted and a compliant feature branch exists (issue #12).
+Status of the ADRs this spec relies on (15 December): the API style ADR is Accepted. The authentication, frontend, application architecture, hosting, caching and jobs ADRs are also Accepted, as recorded in the [team decision register](../team/decision-register.md#adr-acceptance-2026-12-15). PostgreSQL 16 is the decided local and CI baseline (D-08). The [database ADR](../adr/ADR-Database-Engine-and-Data-Model.md) merged into `preview` in #29 and remains Proposed. The logical and physical data model and hosted PostgreSQL service and version remain open; data model v0 (#39) is still a draft, not an accepted schema. Where this spec relies on an ADR, the dependency is named. If an ADR changes, this spec changes with it. No implementation is opened for review until the required ADRs are accepted and a compliant feature branch exists (issue #12).
 
 ## Problem and users
 
@@ -81,7 +81,7 @@ Request and response bodies are exactly the fields above; no further fields with
 
 ## Data changes
 
-Minimum tables for the slice (names and conventions follow the database ADR, which is still an open pull request, #29, with the data model v0 draft merged into `preview` in #39):
+Minimum tables for the slice (proposed names and conventions follow the database ADR merged as Proposed in #29 and the draft data model v0 merged in #39):
 
 - **Person** (identity and contact data, separate from the account, M1-03), **Account** (sign-in identity, `IsActive`, never hard-deleted), **RoleAssignment** (account, role, scope type and scope id; a Resident assignment carries no unit, its units are derived from leases), **Building**, **Unit**, **Lease** (states Draft, Active, Ended, Cancelled, Terminated; start and end dates, half-open) and **LeaseTenant** (links Ana to unit 4B). Ownership and HouseholdMember are not part of this slice (see the resident rule above); they arrive with the M3 slice.
 - **UserSession** (proposal, added after review feedback from the database owner): session id, account id, created and expiry times, and a revoked time. The session cookie carries the session id, and every request checks that the session exists, is not revoked and has not expired, so sign-out ends only that session and works across every API replica (the hosting ADR allows up to three). There is no in-process session cache in this slice: every request reads the session row, so a revoked session is refused by every replica at the same moment. A cache with an invalidation or revalidation strategy can come later. The alternatives are weaker here: a ticket store in the cache ties sign-in to the cache being available and persistent, and the security stamp would end every session of the user. The backend owner confirms the mechanism; the table is listed now so the first migration can include it.
@@ -167,10 +167,10 @@ Proposed child issues (owners are suggestions from the ADR table, not agreed):
 
 ## Dependencies
 
-- ADRs for the local slice: authentication and authorization, frontend framework, application architecture, and API style are Accepted. The PostgreSQL engine decision (D-08) is Decided, but the database ADR is still under review in #29. The local slice uses the single-origin setup above. The hosting ADR is needed only for Preview and Release deployment. The caching and jobs ADRs are not needed for this slice.
+- ADRs for the local slice: authentication and authorization, frontend framework, application architecture, and API style are Accepted. The PostgreSQL engine decision (D-08) is Decided; the database ADR merged in #29 remains Proposed. The local slice uses the single-origin setup above. The hosting ADR is needed only for Preview and Release deployment. The caching and jobs ADRs are not needed for this slice.
 - Repository governance and the branch workflow approved (issue #4); development environments ready (issue #8): .NET 10 SDK, Node, Podman or Rancher Desktop.
 - CI skeleton merged (issue #9, PR #32). Its backend and stack commands are being wired in PR #65; the other jobs still have placeholder commands.
-- Database decisions from the database owner, confirmed on 14 December (#29, #34): PostgreSQL 16 as the local and CI baseline; EF Core code-first migrations in the backend persistence project, with the generated SQL reviewed by him; a PostgreSQL trigger that increments the `bigint` version, which still needs a real migration and a competing-update test; and the seed split in question 11. The database ADR (#29) stays open. The engine decision (D-08) was recorded separately in #66.
+- Database decisions from the database owner, confirmed on 14 December (#29, #34): PostgreSQL 16 as the local and CI baseline; EF Core code-first migrations in the backend persistence project, with the generated SQL reviewed by him; a PostgreSQL trigger that increments the `bigint` version, which still needs a real migration and a competing-update test; and the seed split in question 11. PR #29 merged the database ADR as Proposed. The engine decision (D-08) was recorded separately in #66.
 
 ## Open questions
 
