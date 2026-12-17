@@ -35,6 +35,15 @@ STACK_PUBLISHED_IMAGES_SMOKE_COMMAND="podman compose -f infra/compose.images.yml
 CONTAINER_BUILD_COMMAND="podman build -f src/api/Dockerfile . && podman build -f src/web/Dockerfile ."
 ```
 
+### Current backend/stack wiring
+
+The backend and source-stack commands are now aligned with Petar's local workflow:
+
+- backend: `dotnet build && podman compose up -d db && dotnet test && podman compose down -v`
+- source stack smoke: `podman compose up -d --build && podman compose down -v`
+
+In `commands.env`, both are temporarily gated on required files (`InfiniteLoop.slnx` / `compose.yaml`) so `preview` keeps scaffold-safe behavior until backend files are merged.
+
 ## Migration validation connection details
 
 The migration-validation job exposes:
