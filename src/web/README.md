@@ -41,6 +41,8 @@ The [pinned auth OpenAPI](https://github.com/MSFT-Infinite-Loop/devacademy-build
 
 The browser sends sign-in and sign-out straight to the API with a fresh antiforgery token before each write. Next.js does not relay those writes or read the session cookie in browser code. Its server reads **My access** using only the requesting user's session, with caching disabled. The API remains responsible for authorization. No passwords, session values, or antiforgery tokens are stored by the frontend.
 
+Next.js does not forward a client address on `/api/v1/me`; that read does not use it for authorization. Caddy supplies the address directly to the API for sign-in rate limiting. A future server-side call that needs the client address must use only a proxy-established value from a verified trust path, not a browser-supplied header.
+
 See the [Rendering Strategy Table](../../docs/architecture/frontend-rendering-strategy.md) for current routes.
 
 ## Dependencies and licences
