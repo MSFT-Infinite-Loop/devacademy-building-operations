@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Input } from "@/components/ui/input";
+import { SignInForm } from "./sign-in-form";
 
 export const metadata: Metadata = {
   title: "Sign in",
@@ -19,42 +19,11 @@ export default function SignInPage() {
           <h1 id="sign-in-title" className="text-2xl font-semibold">
             Sign in
           </h1>
-          <p
-            id="sign-in-availability"
-            className="text-sm text-muted-foreground"
-          >
-            Sign-in is not connected in this scaffold.
+          <p className="text-sm text-muted-foreground">
+            Sign in to view your roles and access.
           </p>
         </div>
-        <fieldset
-          aria-describedby="sign-in-availability"
-          className="space-y-4"
-          disabled
-        >
-          <legend className="sr-only">Sign-in credentials</legend>
-          <div className="space-y-2">
-            <label htmlFor="email" className="block text-sm font-medium">
-              Email address
-            </label>
-            <Input id="email" type="email" autoComplete="username" />
-          </div>
-          <div className="space-y-2">
-            <label htmlFor="password" className="block text-sm font-medium">
-              Password
-            </label>
-            <Input
-              id="password"
-              type="password"
-              autoComplete="current-password"
-            />
-          </div>
-          <button
-            type="button"
-            className="min-h-11 w-full rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            Sign in
-          </button>
-        </fieldset>
+        <SignInForm />
       </section>
     </main>
   );

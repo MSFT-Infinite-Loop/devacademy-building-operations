@@ -100,7 +100,8 @@ Minimum tables for the slice (proposed names and conventions follow the database
 - Anonymous endpoints are only sign-in, antiforgery, health. Everything else requires a session.
 - CSRF: antiforgery validation on sign-in and sign-out and every unsafe cookie-authenticated request; origin checks as defence in depth.
 - Rate limiting on sign-in: the address-plus-username pair and the address alone, both per API replica, plus a database-backed account lockout shared by all replicas. Failed sign-ins return one generic response whatever the account state.
-- The web app forwards the user's cookie and client address on server-side reads; it never uses a shared service credential. Sign-in and sign-out go from the browser straight to the API.
+- The server-side `GET /api/v1/me` read forwards the user's session cookie, not a shared service credential or a client address. The API validates the session and returns the account's roles and scopes.
+- Sign-in and sign-out go from the browser straight to the API through the same-origin proxy. Sign-in rate limiting uses the proxy-established client address. Server-side client address forwarding is deferred until an API policy needs it and the proxy trust path is configured and verified.
 - Error responses carry a correlation ID and no internals. Logs contain no passwords, tokens or personal data beyond ids.
 - Privacy: synthetic personas only; no real names, emails or phone numbers.
 - Session lifetime, security-stamp interval, lockout and rate-limit values are the team's SEC-02 choices; the authentication ADR proposes starting values for the team to confirm (open question).
@@ -150,7 +151,7 @@ Proposed child issues (owners are suggestions from the ADR table, not agreed):
 | BE | `/me`, role endpoints, unit handler with tests | Petar |
 | DB | Schema for the slice, migration process, idempotent seed | George |
 | FE | Next.js app, sign-in page that submits directly to the API, "My access" personalised SSR route, sign-out, role-adaptive shell | Carlos |
-| FE | Server-side API client forwarding cookie and client address for reads | Carlos |
+| FE | Server-side `GET /api/v1/me` using the user's session cookie | Carlos |
 | OPS | Dockerfile for the web app and the published-images Compose file; wire the API Dockerfile and Compose file already prepared for the API, PostgreSQL and Valkey; one-command start | Didier |
 | OPS | CI: restore, build, lint, tests, migration validation, container build (issue #9) | Didier |
 | Test | Integration, E2E, authorization and accessibility tests (shared across owners) | each owner |
