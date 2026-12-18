@@ -1,0 +1,17 @@
+title = "DevAcademy Building Operations gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secret fixture values used in canonical docs and an early CI self-test commit."
+regexes = [
+  '''6f1c2b7e-0d8a-4c1e-9a55-3f2f8a7c9e10''',
+  '''DEVACADEMY_TEST_SECRET_0123456789ABCDEF0123456789ABCDEF'''
+]
+
+[[rules]]
+id = "devacademy-seeded-secret-canary"
+description = "Synthetic secret canary used by CI self-test for issue #17."
+regex = '''DEVACADEMY_TEST_SECRET_[A-F0-9]{32}'''
+tags = ["devacademy", "test", "canary"]

@@ -91,7 +91,7 @@ The Frontend Framework ADR selects Next.js with server-first rendering, so pages
 
 ### Authorization
 
-- Fallback policy requires an authenticated user (deny by default).
+- Deny by default: every `/api/v1` route group requires an authenticated user unless an endpoint is explicitly marked anonymous, and a convention test fails when an endpoint has no authorization metadata. A global fallback policy is not used, because it would answer unknown URLs with `401` instead of `404`.
 - Role policies, plus `AuthorizationHandler<TRequirement, TResource>` invoked imperatively through `IAuthorizationService` **after** the resource is loaded. Attribute-only checks run before data loading and cannot do object-level checks.
 - Every object-level endpoint gets an IDOR test (SEC-03).
 - **Source of truth:** the [roles and permissions matrix](https://github.com/MSFT-Infinite-Loop/devacademy-building-operations/blob/preview/docs/capstone-spec/04-product-scenarios-roles-domain.md#4-roles-and-permissions-matrix) in the working specification defines what each role may do, and authorization tests are generated from it (BE-C11, SEC-03).
@@ -110,7 +110,7 @@ The same cookie authenticates the SignalR connection (or an SSE stream if that w
 
 ### Anonymous endpoints (the full list)
 
-Sign-in, invitation redemption, password-reset request and completion, antiforgery-token issuance, and explicitly designated health checks. Everything else is authenticated by the fallback policy.
+Sign-in, invitation redemption, password-reset request and completion, antiforgery-token issuance, and explicitly designated health checks. Everything else requires authentication through its route group.
 
 ### Sign-in hardening (SEC-02, SEC-12, BE-A06)
 
@@ -137,15 +137,17 @@ Invite tokens are high-entropy and single-use, expire, and are revocable. They a
 
 ### Values to be chosen by the team (SEC-02)
 
-| Setting | .NET default (reference) | Proposed value |
+The last column shows what the first implementation (issue #12) uses so far. These values are provisional placeholders for the team to confirm. Accepting this ADR does not confirm them.
+
+| Setting | .NET default (reference) | Provisional value in the first implementation |
 |---|---|---|
-| Cookie lifetime / sliding expiration | 14 days, sliding | TBD by team |
-| Security-stamp validation interval | 30 minutes | shortest practical (candidate: validate on every request or ≤ 1 minute) |
-| Lockout threshold / duration | 5 attempts / 5 minutes | 5 consecutive failures / 5 minutes (the default; team to confirm) |
-| Password policy | min. length 6 | TBD (stronger than default) |
-| Sign-in limit: address plus username | none | 5 attempts per minute, per replica (team to confirm) |
-| Sign-in limit: address alone | none | 20 attempts per minute, per replica (team to confirm) |
-| Password-reset request limit | none | 3 requests per 15 minutes per address plus hashed email, per replica (team to confirm) |
+| Cookie lifetime / sliding expiration | 14 days, sliding | 8 hours absolute, not sliding. Each sign-in creates a server-side `UserSession` record, and every request checks that it is not revoked or expired |
+| Security-stamp validation interval | 30 minutes | Not relied on for ordinary sessions. Every request checks the session record and the account's `IsActive`, so sign-out and deactivation take effect immediately |
+| Lockout threshold / duration | 5 attempts / 5 minutes | 5 consecutive failures / 5 minutes (the default) |
+| Password policy | min. length 6 | Minimum length 12, no composition rules |
+| Sign-in limit: address plus username | none | 5 attempts per minute, per replica, with the email hashed in the limiter key. Over the limit returns `429` with `Retry-After` |
+| Sign-in limit: address alone | none | 20 attempts per minute, per replica |
+| Password-reset request limit | none | Not implemented, because password reset is not built yet. The proposal of 3 requests per 15 minutes per address plus hashed email stays open |
 | `RequireUniqueEmail` | false | true |
 
 ## Consequences

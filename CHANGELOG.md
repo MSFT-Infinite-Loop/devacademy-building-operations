@@ -4,6 +4,32 @@ All notable changes to this project will be documented here.
 
 ## Unreleased
 
+### Week 6 checkpoint - scaffold and CI (7 to 13 December)
+
+This entry records work merged into `preview` after the documentation checkpoint. It is
+not a compliant capstone release. No tag or GitHub Release exists, no runnable backend is
+included, and the `v0.1.0` target for 10 December was not met.
+
+- Added the PR CI skeleton and the Preview, ephemeral-preview and Release deployment
+  workflows (#32). The commands they run are still `__SET_ME__` placeholders, so the
+  jobs skip their checks instead of testing anything, and `Deploy - Preview` fails at
+  placeholder validation on each push to `preview`.
+- Scaffolded the Next.js frontend for the walking skeleton (#44). Real authentication was
+  not tested.
+- Added the planning, governance, assurance, readiness, delivery and audit skills
+  (#36, #37, #38).
+- Added the cross-module data model v0 as a draft, not an accepted schema decision (#39).
+- Replaced the project plan with the updated draft for team review (#31).
+
+#### Known gaps
+
+- No backend is in `preview`. The sign-in and role endpoints exist only on feature
+  branches. The walking-skeleton specification (#34) was merged on 15 December, after
+  this checkpoint closed, and the implementation pull requests have not been opened.
+- CI, migration validation and the one-command stack smoke are not wired (#65 is open),
+  and secret scanning with full-history coverage is not in place (#64, issue #17).
+- No Preview environment, published images or smoke evidence exist.
+
 ### v0.1.0 candidate - documentation and governance checkpoint
 
 This entry records a documentation and governance checkpoint, not a compliant

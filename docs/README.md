@@ -32,6 +32,10 @@ All ADRs, including proposed drafts, live in `docs/adr/`. Feature specifications
 
 Each participant's journal location is TBD and must be agreed in the Team Charter.
 
+## Security
+
+- [Secrets protection and rotation procedure](security/secrets-protection-and-rotation.md)
+
 ## Future evidence areas
 
-Security, testing, operations, performance, API, and architecture documentation will be added when their content exists. Empty evidence files must not be created to imply work was completed.
+Additional testing, operations, performance, API, and architecture documentation will be added when their content exists. Empty evidence files must not be created to imply work was completed.
